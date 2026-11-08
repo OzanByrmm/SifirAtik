@@ -1,0 +1,4 @@
+repository "SifirAtikOyun 2026-11-08_20-09-04/SifirAtikOyun@18968230080863@cloud"
+  path "/"
+    br "/main"
+    co "/main"
