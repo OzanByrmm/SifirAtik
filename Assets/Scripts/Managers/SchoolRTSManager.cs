@@ -49,6 +49,12 @@ public class SchoolRTSManager : MonoBehaviour
         Instance = this;
         currentTotalMinutes = DAY_START_MINUTES;
         CreateInstancedStudentMaterial();
+
+        // Yeni kemik sistem yöneticisini sahneye otomatik bağla (Ekstra Inspector kurulumu gerektirmez)
+        if (GetComponent<SchoolCoreSystems>() == null)
+        {
+            gameObject.AddComponent<SchoolCoreSystems>();
+        }
     }
 
     void CreateInstancedStudentMaterial()
@@ -87,9 +93,27 @@ public class SchoolRTSManager : MonoBehaviour
 
         if (currentTotalMinutes >= DAY_END_MINUTES)
         {
+            int finishedDay = currentDay;
             currentTotalMinutes = DAY_START_MINUTES;
             currentDay++;
+
+            if (SchoolCoreSystems.Instance != null)
+            {
+                SchoolCoreSystems.Instance.OnSchoolDayCompleted(finishedDay);
+            }
         }
+
+        UpdateSchoolPeriod();
+    }
+
+    // Müdür Megafonu: Teneffüsü veya Öğle Arasını erken bitirip doğrudan sıradaki derse geçirir
+    public void SkipBreakAndStartNextLesson()
+    {
+        float m = currentTotalMinutes;
+        if (m >= 590f && m < 605f) currentTotalMinutes = 605.1f;
+        else if (m >= 685f && m < 695f) currentTotalMinutes = 695.1f;
+        else if (m >= 775f && m < 820f) currentTotalMinutes = 820.1f;
+        else if (m >= 900f && m < 910f) currentTotalMinutes = 910.1f;
 
         UpdateSchoolPeriod();
     }
@@ -265,10 +289,11 @@ public class SchoolRTSManager : MonoBehaviour
         }
     }
 
+    // Sağ Üstteki Minimalist Cloud White Saat, Haftalık Takvim ve Hız Kartı
     public void DrawTopRightClockCard()
     {
-        float cardW = 248f;
-        float cardH = 64f;
+        float cardW = 276f;
+        float cardH = 84f;
         float cardX = Screen.width - cardW - 14f;
         float cardY = 12f;
 
@@ -276,14 +301,27 @@ public class SchoolRTSManager : MonoBehaviour
 
         int hours = Mathf.FloorToInt(currentTotalMinutes / 60f);
         int mins = Mathf.FloorToInt(currentTotalMinutes % 60f);
-        string clockTitle = $"Gün {currentDay}  •  {hours:00}:{mins:00} ({CurrentPeriodLabel})";
+        string dayTag = (SchoolCoreSystems.Instance != null)
+            ? $"{SchoolCoreSystems.Instance.GetDayOfWeekShortTurkish()} (G{currentDay})"
+            : $"Gün {currentDay}";
+        string clockTitle = $"{dayTag}  •  {hours:00}:{mins:00} ({CurrentPeriodLabel})";
 
         GUI.Label(new Rect(cardX + 8f, cardY + 5f, cardW - 16f, 20f), clockTitle, BinPlacementManager.GetCenterLabelStyle());
 
-        float btnW = 50f;
+        // Haftalık Takvim veya Aktif Ar-Ge Araştırma Satırı
+        if (SchoolSkillTree.Instance != null && SchoolSkillTree.Instance.activeResearch != null)
+        {
+            GUI.Label(new Rect(cardX + 6f, cardY + 25f, cardW - 12f, 18f), SchoolSkillTree.Instance.GetActiveResearchShortStatus(), BinPlacementManager.GetSmallCenterStyle());
+        }
+        else if (SchoolCoreSystems.Instance != null)
+        {
+            GUI.Label(new Rect(cardX + 6f, cardY + 25f, cardW - 12f, 18f), SchoolCoreSystems.Instance.GetCalendarStatusLine(), BinPlacementManager.GetSmallCenterStyle());
+        }
+
+        float btnW = 56f;
         float btnH = 24f;
-        float startX = cardX + 15f;
-        float btnY = cardY + 32f;
+        float startX = cardX + 16f;
+        float btnY = cardY + 50f;
 
         Color activeCol = new Color(0.76f, 0.93f, 0.80f);
         Color pauseCol = new Color(0.99f, 0.88f, 0.62f);
@@ -292,13 +330,13 @@ public class SchoolRTSManager : MonoBehaviour
         if (BinPlacementManager.DrawCleanButton(new Rect(startX, btnY, btnW, btnH), "||", isPaused ? pauseCol : normalCol))
             SetGameSpeed(0f);
 
-        if (BinPlacementManager.DrawCleanButton(new Rect(startX + 56f, btnY, btnW, btnH), "1x", (!isPaused && Mathf.Approximately(currentTimeScale, 1f)) ? activeCol : normalCol))
+        if (BinPlacementManager.DrawCleanButton(new Rect(startX + 62f, btnY, btnW, btnH), "1x", (!isPaused && Mathf.Approximately(currentTimeScale, 1f)) ? activeCol : normalCol))
             SetGameSpeed(1f);
 
-        if (BinPlacementManager.DrawCleanButton(new Rect(startX + 112f, btnY, btnW, btnH), "2x", (!isPaused && Mathf.Approximately(currentTimeScale, 2f)) ? activeCol : normalCol))
+        if (BinPlacementManager.DrawCleanButton(new Rect(startX + 124f, btnY, btnW, btnH), "2x", (!isPaused && Mathf.Approximately(currentTimeScale, 2f)) ? activeCol : normalCol))
             SetGameSpeed(2f);
 
-        if (BinPlacementManager.DrawCleanButton(new Rect(startX + 168f, btnY, btnW, btnH), "3x", (!isPaused && Mathf.Approximately(currentTimeScale, 3f)) ? activeCol : normalCol))
+        if (BinPlacementManager.DrawCleanButton(new Rect(startX + 186f, btnY, btnW, btnH), "3x", (!isPaused && Mathf.Approximately(currentTimeScale, 3f)) ? activeCol : normalCol))
             SetGameSpeed(3f);
     }
 }
@@ -334,6 +372,9 @@ public class StudentNPC : MonoBehaviour
     private NavMeshAgent agent;
     private WasteSourceZone currentTargetZone;
     private RecyclingBin targetBinToUse;
+    private SmartEcoVendingDevice targetVendingToUse;
+    private bool pendingDepositIsWrongSort = false;
+    private WasteType pendingProducedType = WasteType.Plastic;
 
     private bool isWalkingToStairPortal = false;
     private int targetFloorAfterStairs = 0;
@@ -373,6 +414,7 @@ public class StudentNPC : MonoBehaviour
         if (SchoolRTSManager.Instance == null) return;
 
         targetBinToUse = null;
+        targetVendingToUse = null;
 
         if (period == SchoolPeriod.Lesson)
         {
@@ -380,10 +422,19 @@ public class StudentNPC : MonoBehaviour
         }
         else if (period == SchoolPeriod.Recess)
         {
+            // Çarşamba Turnuva gününde bahçe ve kantin daha kalabalık olur
+            bool isTournament = (SchoolCoreSystems.Instance != null && SchoolCoreSystems.Instance.GetDayOfWeekIndex() == 2);
             float r = Random.value;
-            if (r < 0.45f) currentTargetZone = SchoolRTSManager.Instance.canteenZone;
-            else if (r < 0.85f) currentTargetZone = SchoolRTSManager.Instance.courtyardZone;
-            else currentTargetZone = homeClassroomZone;
+            if (isTournament)
+            {
+                currentTargetZone = (r < 0.55f) ? SchoolRTSManager.Instance.courtyardZone : SchoolRTSManager.Instance.canteenZone;
+            }
+            else
+            {
+                if (r < 0.45f) currentTargetZone = SchoolRTSManager.Instance.canteenZone;
+                else if (r < 0.85f) currentTargetZone = SchoolRTSManager.Instance.courtyardZone;
+                else currentTargetZone = homeClassroomZone;
+            }
         }
         else if (period == SchoolPeriod.LunchBreak)
         {
@@ -431,18 +482,30 @@ public class StudentNPC : MonoBehaviour
             return;
         }
 
+        float baseInterval;
         switch (SchoolRTSManager.Instance.CurrentPeriod)
         {
             case SchoolPeriod.Lesson:
-                nextWasteInterval = Random.Range(22f, 40f);
+                baseInterval = Random.Range(22f, 40f);
                 break;
             case SchoolPeriod.Recess:
-                nextWasteInterval = Random.Range(6f, 13f);
+                baseInterval = Random.Range(6f, 13f);
                 break;
             case SchoolPeriod.LunchBreak:
-                nextWasteInterval = Random.Range(5f, 11f);
+                baseInterval = Random.Range(5f, 11f);
+                break;
+            default:
+                baseInterval = 10f;
                 break;
         }
+
+        // Politika (Yeşil Kantin / Porsiyon Planı) ve Haftalık Takvim Etkinliği (Turnuva / Meyve Günü / Sergi) çarpanı!
+        if (SchoolCoreSystems.Instance != null)
+        {
+            baseInterval *= SchoolCoreSystems.Instance.GetZoneWasteIntervalMultiplier(currentTargetZone);
+        }
+
+        nextWasteInterval = Mathf.Max(2.2f, baseInterval);
         wasteTimer = 0f;
     }
 
@@ -474,16 +537,30 @@ public class StudentNPC : MonoBehaviour
             return;
         }
 
+        if (targetVendingToUse != null)
+        {
+            float dist = Vector3.Distance(transform.position, targetVendingToUse.transform.position);
+            if (dist <= 2.3f)
+            {
+                targetVendingToUse.DepositBottleForInstantReward(pendingProducedType);
+                targetVendingToUse = null;
+                NavigateToTargetZone();
+            }
+            return;
+        }
+
         if (targetBinToUse != null)
         {
             float dist = Vector3.Distance(transform.position, targetBinToUse.transform.position);
             if (dist <= 2.2f)
             {
-                if (!targetBinToUse.TryStudentDepositSilent())
+                if (!targetBinToUse.TryStudentDepositSilent(pendingDepositIsWrongSort))
                 {
-                    DropWasteOnGround(targetBinToUse.acceptedType);
+                    DropWasteOnGround(pendingProducedType);
                 }
                 targetBinToUse = null;
+        targetVendingToUse = null;
+                pendingDepositIsWrongSort = false;
                 NavigateToTargetZone();
             }
             return;
@@ -497,11 +574,39 @@ public class StudentNPC : MonoBehaviour
 
         if (!isWalkingToStairPortal)
         {
+            // Eko-Kültür Doktrini Kademe 3 ('Öz-Yönetimli Öğrenciler'): Normal öğrenciler teneffüste önlerindeki sahipsiz yer çöpünü kendi başlarına kutuya kazandırır!
+            if (SchoolSkillTree.IsUnlocked(SkillId.PeerStewardship) && SchoolRTSManager.Instance.CurrentPeriod != SchoolPeriod.Lesson)
+            {
+                TryVolunteerCleanNearbyGroundWaste();
+            }
+
             wasteTimer += dt;
             if (wasteTimer >= nextWasteInterval)
             {
                 ProduceWaste();
                 ResetWasteTimer();
+            }
+        }
+    }
+
+    void TryVolunteerCleanNearbyGroundWaste()
+    {
+        if (Random.value > 0.18f) return; // Her AI tick'te hafif tarama
+        foreach (WasteItem w in FindObjectsByType<WasteItem>())
+        {
+            if (w == null || w.isPickedUp || w.isBeingCollected) continue;
+            if (Mathf.Abs(w.transform.position.y - transform.position.y) > 2.2f) continue;
+
+            if (Vector3.Distance(transform.position, w.transform.position) <= 2.8f)
+            {
+                RecyclingBin bin = RecyclingBin.FindBinForStudentWithinRadius(transform.position, w.wasteType, 16f);
+                if (bin != null && bin.TryStudentDepositSilent(false))
+                {
+                    RecyclingBin.TotalRecyclingScore += 6;
+                    FloatingTextManager.Spawn(w.transform.position, "+6 P (Öğrenci Duyarlılığı)", new Color(0.84f, 0.96f, 0.88f), 1.2f);
+                    Destroy(w.gameObject);
+                    return;
+                }
             }
         }
     }
@@ -512,19 +617,57 @@ public class StudentNPC : MonoBehaviour
             ? currentTargetZone.GetRandomWasteType()
             : (WasteType)Random.Range(0, 4);
 
+        pendingProducedType = producedType;
+
         float awareness = SchoolRTSManager.Instance.studentEcoAwareness;
+        float morale = (SchoolCoreSystems.Instance != null) ? SchoolCoreSystems.Instance.studentMorale : 75f;
         float searchRadius = SchoolRTSManager.Instance.studentBinSearchRadius;
 
-        bool wantsToUseBin = Random.Range(0f, 100f) < awareness;
+        // Moral düşükse öğrenciler çevre bilinci olsa bile kurallara uymamaya başlar!
+        float effectiveCompliance = awareness * Mathf.Lerp(0.45f, 1.05f, morale / 100f);
+
+        bool wantsToUseBin = Random.Range(0f, 100f) < effectiveCompliance;
         if (wantsToUseBin)
         {
-            RecyclingBin nearbyBin = RecyclingBin.FindBinForStudentWithinRadius(transform.position, producedType, searchRadius);
-            if (nearbyBin != null)
+            // 1. Öncelik: Plastik veya Cam şişe ise ve aynı katta Akıllı Eko-Otomat varsa otomata atıp okula sıcak para kazandır!
+            if (producedType == WasteType.Plastic || producedType == WasteType.Glass)
             {
-                targetBinToUse = nearbyBin;
+                SmartEcoVendingDevice vending = SmartEcoVendingDevice.FindNearbyOnFloor(transform.position, searchRadius + 4f);
+                if (vending != null)
+                {
+                    targetVendingToUse = vending;
+                    if (agent != null && agent.isOnNavMesh)
+                        agent.SetDestination(vending.transform.position);
+                    return;
+                }
+            }
+
+            // 2. Öncelik: Uygun geri dönüşüm kutusu
+            RecyclingBin matchingBin = RecyclingBin.FindBinForStudentWithinRadius(transform.position, producedType, searchRadius);
+            if (matchingBin != null)
+            {
+                bool zeroContam = SchoolSkillTree.IsUnlocked(SkillId.PeerStewardship) || SchoolSkillTree.IsUnlocked(SkillId.ZeroWasteFlag);
+                float mistakeChance = zeroContam ? 0f : Mathf.Clamp01((90f - awareness) * 0.0022f + (60f - morale) * 0.002f);
+                pendingDepositIsWrongSort = (Random.value < mistakeChance);
+                targetBinToUse = matchingBin;
                 if (agent != null && agent.isOnNavMesh)
-                    agent.SetDestination(nearbyBin.transform.position);
+                    agent.SetDestination(matchingBin.transform.position);
                 return;
+            }
+            else if (!SchoolSkillTree.IsUnlocked(SkillId.PeerStewardship) && !SchoolSkillTree.IsUnlocked(SkillId.ZeroWasteFlag))
+            {
+                if (Random.Range(0f, 100f) > awareness)
+                {
+                    RecyclingBin wrongBin = RecyclingBin.FindAnyNearbyBinOnSameFloor(transform.position, searchRadius * 0.65f);
+                    if (wrongBin != null && wrongBin.acceptedType != producedType)
+                    {
+                        pendingDepositIsWrongSort = true;
+                        targetBinToUse = wrongBin;
+                        if (agent != null && agent.isOnNavMesh)
+                            agent.SetDestination(wrongBin.transform.position);
+                        return;
+                    }
+                }
             }
         }
 

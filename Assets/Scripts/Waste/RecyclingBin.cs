@@ -5,7 +5,7 @@ public class RecyclingBin : MonoBehaviour
 {
     public static List<RecyclingBin> AllBins = new List<RecyclingBin>();
     public static int TotalRecyclingScore = 0;
-    public static int SchoolBudget = 250; // Başlangıç Okul Bütçesi (TL)
+    public static int SchoolBudget = 300; // Başlangıç Okul Bütçesi (TL)
 
     public static RecyclingBin SelectedBinForInspection = null;
 
@@ -15,6 +15,12 @@ public class RecyclingBin : MonoBehaviour
     public int maxCapacity = 5;
     public int currentCount = 0;
 
+    [Header("İleri Mekanikler: Kontaminasyon & Akıllı Sensör")]
+    [Tooltip("Yanlış türde atık karıştıysa true olur; depoya kirli çuval olarak gider")]
+    public bool isContaminated = false;
+    [Tooltip("Robot Atölyesinde üretilen Akıllı Doluluk Sensörü takılı mı?")]
+    public bool hasSmartSensor = false;
+
     [HideInInspector]
     public float lastReportedPercentage = 0f;
     [HideInInspector]
@@ -23,13 +29,34 @@ public class RecyclingBin : MonoBehaviour
     [HideInInspector]
     public SelectableUnit emptyingWorker = null;
 
-    public bool IsFull => !isGeneralDumpster && (currentCount >= maxCapacity);
-    public float ActualPercentage => (maxCapacity > 0) ? ((float)currentCount / maxCapacity) * 100f : 0f;
+    // Altyapı ağacından Büyük Kapasiteli Kutular açıldıysa kapasite +4 artar (5 -> 9)
+    public int EffectiveMaxCapacity
+    {
+        get
+        {
+            int bonus = (SchoolCoreSystems.Instance != null && SchoolCoreSystems.Instance.upgradedBinCapacity) ? 4 : 0;
+            if (SchoolSkillTree.IsUnlocked(SkillId.ErgonomicGear)) bonus += 2;
+            return maxCapacity + bonus;
+        }
+    }
+
+    public bool IsFull => !isGeneralDumpster && (currentCount >= EffectiveMaxCapacity);
+    public float ActualPercentage => (EffectiveMaxCapacity > 0) ? ((float)currentCount / EffectiveMaxCapacity) * 100f : 0f;
 
     void OnEnable()
     {
         if (!AllBins.Contains(this))
             AllBins.Add(this);
+    }
+
+    void Start()
+    {
+        // Skill Tree 'IoT Akıllı Kutu Ağı' açıksa yerleştirilen her yeni kutu otomatik sensörlü başlar!
+        if (!isGeneralDumpster && SchoolSkillTree.IsUnlocked(SkillId.SmartSensorGrid))
+        {
+            hasSmartSensor = true;
+            InspectAndUpdateStatus();
+        }
     }
 
     void OnDisable()
@@ -48,15 +75,43 @@ public class RecyclingBin : MonoBehaviour
         {
             isReportedFull = false;
         }
+        else if (hasSmartSensor)
+        {
+            isReportedFull = true;
+        }
+    }
+
+    public bool InstallSmartSensor()
+    {
+        if (isGeneralDumpster || hasSmartSensor) return false;
+
+        hasSmartSensor = true;
+        lastReportedPercentage = ActualPercentage;
+        isReportedFull = IsFull;
+        TotalRecyclingScore += 15;
+        return true;
     }
 
     // ÖĞRENCİ (NPC) KUTUYA ÇÖP ATTIĞINDA ÇAĞRILIR:
-    // Kutuyu doldurur ama oyuncuya "vahiy" gitmez (lastReportedPercentage güncellenmez, çalışan gelince anlaşılır!)
-    public bool TryStudentDepositSilent()
+    // Sensör yoksa oyuncuya vahiy gitmez; sensör varsa canlı güncellenir!
+    public bool TryStudentDepositSilent(bool wrongSorting = false)
     {
         if (isGeneralDumpster || IsFull) return false;
 
         currentCount++;
+        if (wrongSorting)
+        {
+            isContaminated = true;
+        }
+
+        // Akıllı sensör takılıysa uzaktan anlık güncellenir!
+        if (hasSmartSensor)
+        {
+            lastReportedPercentage = ActualPercentage;
+            if (IsFull)
+                isReportedFull = true;
+        }
+
         return true;
     }
 
@@ -68,7 +123,6 @@ public class RecyclingBin : MonoBehaviour
         if (isGeneralDumpster)
         {
             TotalRecyclingScore -= 10;
-            Debug.LogWarning($"[GENEL ÇÖP CEZASI] {waste.wasteType} genel çöpe atıldı! (-10 Puan)");
             Destroy(waste.gameObject);
             return true;
         }
@@ -79,46 +133,64 @@ public class RecyclingBin : MonoBehaviour
             if (!isReportedFull)
             {
                 isReportedFull = true;
-                Debug.LogWarning($"[RAPOR] Çalışan {name} kutusuna çöp atamadı, kutu tamamen DOLU!");
             }
             return false;
         }
 
         currentCount++;
-        InspectAndUpdateStatus();
 
         if (waste.wasteType == acceptedType)
         {
             TotalRecyclingScore += 10;
-            Debug.Log($"[DOĞRU AYRIŞTIRMA] +10 Puan! | Toplam Puan: {TotalRecyclingScore}");
         }
         else
         {
+            // Yanlış kutuya atıldı -> Kutu içerisindeki parti KONTAMİNE (Kirli) oldu!
+            isContaminated = true;
             TotalRecyclingScore -= 5;
-            Debug.LogWarning($"[YANLIŞ KUTU!] {waste.wasteType} atığı {acceptedType} kutusuna atıldı! -5 Puan Ceza!");
         }
 
+        InspectAndUpdateStatus();
         Destroy(waste.gameObject);
         return true;
     }
 
-    // ÇALIŞAN DOLU KUTUYU BOŞALTTIĞINDA (Bütçe ve Puan Kazandırır!):
-    public void EmptyBin()
+    // YENİ KEMİK SİSTEM: Çalışan kutuyu boşalttığında atık havaya karışmaz, fiziksel ÇUVAL olarak alınır ve Depoya/Şuta taşınır!
+    public bool ExtractWasteSack(out WasteType sackType, out int sackAmount, out bool sackContaminated)
     {
-        if (isGeneralDumpster || currentCount <= 0) return;
+        sackType = acceptedType;
+        sackAmount = 0;
+        sackContaminated = false;
 
-        int bonusScore = currentCount * 5;
-        int earnedMoney = currentCount * 15; // Her atık 15 TL geri dönüşüm geliri sağlar
+        if (isGeneralDumpster || currentCount <= 0) return false;
 
-        TotalRecyclingScore += bonusScore;
-        SchoolBudget += earnedMoney;
-
-        Debug.Log($"[KUTU BOŞALTILDI] {name} geri dönüşüme gönderildi! +{earnedMoney} TL Bütçe, +{bonusScore} Puan!");
+        sackType = acceptedType;
+        sackAmount = currentCount;
+        sackContaminated = isContaminated;
 
         currentCount = 0;
+        isContaminated = false;
         emptyingWorker = null;
         isReportedFull = false;
         InspectAndUpdateStatus();
+        return true;
+    }
+
+    // Depo bulunamadığında yedek boşaltma
+    public void EmptyBin()
+    {
+        if (ExtractWasteSack(out WasteType t, out int amt, out bool contam))
+        {
+            if (WasteStorageDepot.Instance != null)
+            {
+                WasteStorageDepot.Instance.DeliverSack(t, amt, contam);
+            }
+            else
+            {
+                TotalRecyclingScore += amt * 5;
+                SchoolBudget += amt * 12;
+            }
+        }
     }
 
     public static bool HasAnyBinOfType(WasteType type)
@@ -138,6 +210,9 @@ public class RecyclingBin : MonoBehaviour
 
         foreach (RecyclingBin bin in AllBins)
         {
+            // Akıllı sensörü olan ve dolu olduğu bilinen kutuya boşuna yürümesin!
+            if (bin.hasSmartSensor && bin.IsFull) continue;
+
             if (!bin.isGeneralDumpster && bin.acceptedType == type && !checkedFullBins.Contains(bin))
             {
                 float dist = Vector3.Distance(fromPos, bin.transform.position);
@@ -176,7 +251,6 @@ public class RecyclingBin : MonoBehaviour
         return nearest;
     }
 
-    // Öğrencinin belirli bir mesafe (maxRadius) içindeki uygun ve boş kutuyu bulması için:
     public static RecyclingBin FindBinForStudentWithinRadius(Vector3 studentPos, WasteType type, float maxRadius)
     {
         RecyclingBin nearest = null;
@@ -184,7 +258,33 @@ public class RecyclingBin : MonoBehaviour
 
         foreach (RecyclingBin bin in AllBins)
         {
+            // Öğrenci sadece aynı kattaki kutuyu arar
+            if (Mathf.Abs(bin.transform.position.y - studentPos.y) > 2.5f) continue;
+
             if (!bin.isGeneralDumpster && bin.acceptedType == type && !bin.IsFull)
+            {
+                float dist = Vector3.Distance(studentPos, bin.transform.position);
+                if (dist <= minDist)
+                {
+                    minDist = dist;
+                    nearest = bin;
+                }
+            }
+        }
+        return nearest;
+    }
+
+    // Düşük moral veya düşük bilinç durumunda öğrencinin yanlış kutuya atıp kontaminasyon yaratması için:
+    public static RecyclingBin FindAnyNearbyBinOnSameFloor(Vector3 studentPos, float maxRadius)
+    {
+        RecyclingBin nearest = null;
+        float minDist = maxRadius;
+
+        foreach (RecyclingBin bin in AllBins)
+        {
+            if (Mathf.Abs(bin.transform.position.y - studentPos.y) > 2.5f) continue;
+
+            if (!bin.isGeneralDumpster && !bin.IsFull)
             {
                 float dist = Vector3.Distance(studentPos, bin.transform.position);
                 if (dist <= minDist)
@@ -199,7 +299,11 @@ public class RecyclingBin : MonoBehaviour
 
     void OnGUI()
     {
-        if (Camera.main == null) return;
+        if (Camera.main == null || SchoolSkillTree.IsTreeWindowOpen) return;
+
+        // Üst kat gizliyse etiket çizme
+        Renderer rend = GetComponentInChildren<Renderer>();
+        if (rend != null && !rend.enabled) return;
 
         if (isGeneralDumpster)
         {
@@ -207,48 +311,62 @@ public class RecyclingBin : MonoBehaviour
             if (dumpPos.z > 0)
             {
                 float guiY = Screen.height - dumpPos.y;
-                GUI.backgroundColor = new Color(0.2f, 0.2f, 0.2f, 0.9f);
-                GUI.contentColor = new Color(1f, 0.75f, 0.75f);
-                GUI.Box(new Rect(dumpPos.x - 80f, guiY - 14f, 160f, 24f), "Genel Çöp (-10 Puan)");
-                GUI.backgroundColor = Color.white;
-                GUI.contentColor = Color.white;
+                Rect r = new Rect(dumpPos.x - 68f, guiY - 12f, 136f, 22f);
+                BinPlacementManager.DrawCleanPanel(r, BinPlacementManager.CloudWhite);
+                GUI.Label(r, "Genel Çöp (-10 P)", BinPlacementManager.GetSmallCenterStyle());
             }
             return;
         }
 
-        if (isReportedFull)
+        // Dolu uyarısı (!) veya Akıllı Sensör canlı etiketi
+        if (isReportedFull || (hasSmartSensor && ActualPercentage >= 80f))
         {
-            Vector3 worldPos = transform.position + Vector3.up * 1.5f;
+            Vector3 worldPos = transform.position + Vector3.up * 1.6f;
             Vector3 screenPos = Camera.main.WorldToScreenPoint(worldPos);
 
             if (screenPos.z > 0)
             {
                 float guiY = Screen.height - screenPos.y;
-                GUI.backgroundColor = new Color(0.95f, 0.1f, 0.1f, 0.95f);
-                GUI.contentColor = Color.yellow;
-                GUI.Box(new Rect(screenPos.x - 20f, guiY - 14f, 40f, 26f), "[ ! ]");
-                GUI.backgroundColor = Color.white;
-                GUI.contentColor = Color.white;
+                Color alertCol = IsFull ? new Color(0.98f, 0.42f, 0.42f) : new Color(0.99f, 0.82f, 0.45f);
+                string badge = hasSmartSensor ? $"%{ActualPercentage:F0}" : "!";
+                float w = hasSmartSensor ? 44f : 28f;
+                Rect r = new Rect(screenPos.x - w * 0.5f, guiY - 12f, w, 22f);
+                BinPlacementManager.DrawCleanPanel(r, alertCol);
+                GUI.Label(r, badge, BinPlacementManager.GetCenterLabelStyle());
             }
         }
 
-        if (SelectedBinForInspection == this)
+        // Kutuya sol tıklayınca alt barın üstünde çıkan minimalist Cloud White inceleme şeridi
+        if (SelectedBinForInspection == this && !BinPlacementManager.IsBinDrawerOpen && !RTSUnitController.IsUnitDrawerOpen)
         {
-            float boxW = 250f;
-            float boxH = 85f;
-            float boxX = 15f;
-            float boxY = Screen.height - boxH - 15f;
+            bool canAttachSensor = !hasSmartSensor && SchoolCoreSystems.Instance != null && SchoolCoreSystems.Instance.smartSensorStock > 0;
+            float boxW = canAttachSensor ? 430f : 320f;
+            float boxH = 38f;
+            float boxX = (Screen.width - boxW) * 0.5f;
+            float boxY = Screen.height - 98f;
 
-            GUI.backgroundColor = new Color(0.1f, 0.15f, 0.22f, 0.95f);
-            GUI.Box(new Rect(boxX, boxY, boxW, boxH), $"Kutu Bilgisi: {name}");
+            BinPlacementManager.DrawCleanPanel(new Rect(boxX, boxY, boxW, boxH), BinPlacementManager.CloudWhite);
 
-            string statusText = isReportedFull
-                ? $"Son Bilinen Doluluk: %{lastReportedPercentage:F0} (DOLU!)"
-                : $"Son Bilinen Doluluk: %{lastReportedPercentage:F0}";
+            float shownPct = hasSmartSensor ? ActualPercentage : lastReportedPercentage;
+            string sensorTag = hasSmartSensor ? "[Sensörlü Canlı]" : "[Son Bilinen]";
+            string contamTag = (hasSmartSensor && isContaminated) ? " • KİRLİ!" : "";
+            string statusText = $"{name}  •  {sensorTag} %{shownPct:F0}{contamTag}";
 
-            GUI.Label(new Rect(boxX + 12f, boxY + 28f, boxW - 24f, 22f), statusText);
-            GUI.Label(new Rect(boxX + 12f, boxY + 50f, boxW - 24f, 25f), "(Yüzde, çalışan uğradığında güncellenir)");
-            GUI.backgroundColor = Color.white;
+            if (canAttachSensor)
+            {
+                GUI.Label(new Rect(boxX + 12f, boxY + 7f, boxW - 135f, 24f), statusText, BinPlacementManager.GetBoldLabelStyle());
+                if (BinPlacementManager.DrawCleanButton(new Rect(boxX + boxW - 118f, boxY + 5f, 110f, 28f), "Sensör Tak (1)", new Color(0.78f, 0.92f, 0.99f)))
+                {
+                    if (SchoolCoreSystems.Instance.ConsumeSmartSensor())
+                    {
+                        InstallSmartSensor();
+                    }
+                }
+            }
+            else
+            {
+                GUI.Label(new Rect(boxX, boxY, boxW, boxH), statusText, BinPlacementManager.GetCenterLabelStyle());
+            }
         }
     }
 }

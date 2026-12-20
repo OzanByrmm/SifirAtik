@@ -31,6 +31,18 @@ public class WasteItem : MonoBehaviour
         }
     }
 
+    public static string GetTurkishName(WasteType type)
+    {
+        switch (type)
+        {
+            case WasteType.Plastic: return "Plastik";
+            case WasteType.Paper:   return "Kağıt";
+            case WasteType.Glass:   return "Cam";
+            case WasteType.Organic: return "Organik";
+            default: return "Atık";
+        }
+    }
+
     void Awake()
     {
         itemCollider = GetComponent<Collider>();
@@ -61,11 +73,10 @@ public class WasteItem : MonoBehaviour
         transform.localPosition = new Vector3(0f, 1.3f, 0.4f);
     }
 
-    // Çalışan kutu bulamadığında veya oyuncunun emriyle çöpü yere geri bıraktığında:
     public void DropOnGround(Vector3 dropPosition)
     {
         transform.SetParent(null);
-        transform.position = new Vector3(dropPosition.x, 0.25f, dropPosition.z);
+        transform.position = new Vector3(dropPosition.x, dropPosition.y, dropPosition.z);
         isPickedUp = false;
         isBeingCollected = false;
 

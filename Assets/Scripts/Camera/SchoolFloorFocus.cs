@@ -190,6 +190,54 @@ public class SchoolFloorFocus : MonoBehaviour
                     c.enabled = vis;
             }
         }
+
+        // 5. Kat Atık Şutları ve Aktif Temizlik Alanları
+        foreach (WasteChute ch in WasteChute.AllChutes)
+        {
+            if (ch == null) continue;
+            bool vis = ch.transform.position.y <= maxVisibleY;
+            foreach (Renderer r in ch.GetComponentsInChildren<Renderer>(true))
+                r.enabled = vis;
+            foreach (Collider c in ch.GetComponentsInChildren<Collider>(true))
+                c.enabled = vis;
+        }
+
+        foreach (ActiveCleaningArea area in ActiveCleaningArea.AllAreas)
+        {
+            if (area == null) continue;
+            bool vis = area.transform.position.y <= maxVisibleY;
+            foreach (Renderer r in area.GetComponentsInChildren<Renderer>(true))
+                r.enabled = vis;
+        }
+
+        // 6. FRC 7444 Temizlik Robotları, Su Sebilleri ve Akıllı Eko-Otomatlar
+        foreach (CleanBotAgent bot in CleanBotAgent.AllBots)
+        {
+            if (bot == null) continue;
+            bool vis = bot.transform.position.y <= maxVisibleY;
+            foreach (Renderer r in bot.GetComponentsInChildren<Renderer>(true))
+                r.enabled = vis;
+        }
+
+        foreach (WaterDispenserDevice disp in WaterDispenserDevice.AllDispensers)
+        {
+            if (disp == null) continue;
+            bool vis = disp.transform.position.y <= maxVisibleY;
+            foreach (Renderer r in disp.GetComponentsInChildren<Renderer>(true))
+                r.enabled = vis;
+            foreach (Collider c in disp.GetComponentsInChildren<Collider>(true))
+                c.enabled = vis;
+        }
+
+        foreach (SmartEcoVendingDevice vend in SmartEcoVendingDevice.AllVendings)
+        {
+            if (vend == null) continue;
+            bool vis = vend.transform.position.y <= maxVisibleY;
+            foreach (Renderer r in vend.GetComponentsInChildren<Renderer>(true))
+                r.enabled = vis;
+            foreach (Collider c in vend.GetComponentsInChildren<Collider>(true))
+                c.enabled = vis;
+        }
     }
 
     // THE SIMS TARZI KESİT DUVAR: Kameraya yakın olan dış duvarları otomatik alçaltır ki odanın içini kapatmasın!
