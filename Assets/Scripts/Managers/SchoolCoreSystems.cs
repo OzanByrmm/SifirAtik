@@ -36,6 +36,8 @@ public class SchoolCoreSystems : MonoBehaviour
     // Gün Sonu / Takvim Bildirim Bandı
     public string lastFinanceReport = "";
     private float financeReportTimer = 0f;
+    public float FinanceReportTimer => financeReportTimer;
+    public int consecutiveNegativeBudgetDays = 0;
 
     [HideInInspector] public WorkshopStation plasticLab;
     [HideInInspector] public WorkshopStation compostLab;
@@ -48,6 +50,32 @@ public class SchoolCoreSystems : MonoBehaviour
             gameObject.AddComponent<FloatingTextManager>();
         if (GetComponent<SchoolSkillTree>() == null)
             gameObject.AddComponent<SchoolSkillTree>();
+        if (GetComponent<SchoolDataHub>() == null)
+            gameObject.AddComponent<SchoolDataHub>();
+        if (GetComponent<SchoolCalendarAndInspector>() == null)
+            gameObject.AddComponent<SchoolCalendarAndInspector>();
+        if (GetComponent<SchoolTraitsAndStaff>() == null)
+            gameObject.AddComponent<SchoolTraitsAndStaff>();
+        if (GetComponent<PrincipalDeskAndSocial>() == null)
+            gameObject.AddComponent<PrincipalDeskAndSocial>();
+        if (GetComponent<CloudHUDController>() == null)
+            gameObject.AddComponent<CloudHUDController>();
+        if (GetComponent<CloudOverlayPanels>() == null)
+            gameObject.AddComponent<CloudOverlayPanels>();
+        if (GetComponent<SchoolProgressionTree>() == null)
+            gameObject.AddComponent<SchoolProgressionTree>();
+        if (GetComponent<ProgressionTreeCanvasUI>() == null)
+            gameObject.AddComponent<ProgressionTreeCanvasUI>();
+        if (GetComponent<SchoolAudioAndJuice>() == null)
+            gameObject.AddComponent<SchoolAudioAndJuice>();
+        if (GetComponent<SchoolAtmosphereAndHeatmap>() == null)
+            gameObject.AddComponent<SchoolAtmosphereAndHeatmap>();
+        if (GetComponent<SchoolLifeAndLeague>() == null)
+            gameObject.AddComponent<SchoolLifeAndLeague>();
+        if (GetComponent<SchoolVisualDecorBuilder>() == null)
+            gameObject.AddComponent<SchoolVisualDecorBuilder>();
+        if (GetComponent<MainMenuAndTutorialUI>() == null)
+            gameObject.AddComponent<MainMenuAndTutorialUI>();
     }
 
     void Start()
@@ -66,9 +94,11 @@ public class SchoolCoreSystems : MonoBehaviour
         if (financeReportTimer > 0f) financeReportTimer -= dt;
 
         // Ders saatinde kulüp öğrencileri çalıştırılmıyorsa Akademik Başarı yavaşça doğal dengesine toparlanır
+        // F3 ('Büyük Fabrika'): Gürültü yüzünden akademik toparlanma %65 yavaşlar!
         if (SchoolRTSManager.Instance != null && SchoolRTSManager.Instance.CurrentPeriod == SchoolPeriod.Lesson)
         {
-            academicSuccess = Mathf.Clamp(academicSuccess + dt * 0.04f, 0f, 100f);
+            float recRate = SchoolProgressionTree.IsNodeUnlocked("F3") ? 0.35f : 1.0f;
+            academicSuccess = Mathf.Clamp(academicSuccess + dt * 0.04f * recRate, 0f, 100f);
         }
     }
 
@@ -88,6 +118,10 @@ public class SchoolCoreSystems : MonoBehaviour
         depotObj.transform.position = new Vector3(18f, 0.9f, -21f);
         depotObj.transform.localScale = new Vector3(3.8f, 1.8f, 2.4f);
         ApplyMatColor(depotObj, new Color(0.28f, 0.46f, 0.58f));
+        AddDecorChild(depotObj.transform, PrimitiveType.Cube, "DepotCanopy",
+            new Vector3(0f, 0.60f, -0.15f), new Vector3(1.16f, 0.16f, 1.38f), new Color(0.18f, 0.30f, 0.42f));
+        AddDecorChild(depotObj.transform, PrimitiveType.Cube, "DepotDoor",
+            new Vector3(0f, -0.10f, -0.52f), new Vector3(0.46f, 0.72f, 0.08f), new Color(0.78f, 0.84f, 0.90f));
         NavMeshObstacle dObs = depotObj.AddComponent<NavMeshObstacle>();
         dObs.carving = true;
         depotObj.AddComponent<WasteStorageDepot>();
@@ -113,6 +147,30 @@ public class SchoolCoreSystems : MonoBehaviour
 
         // Kilitliyken açık gri taslak görünümünde durur
         ApplyMatColor(wObj, new Color(0.78f, 0.80f, 0.83f));
+
+        // Her atölye için ayırt edici 3D çatı/cihaz silüeti (collider yok)
+        if (type == WorkshopType.Plastic3DLab)
+        {
+            AddDecorChild(wObj.transform, PrimitiveType.Cube, "RoofTrim",
+                new Vector3(0f, 0.58f, 0f), new Vector3(1.08f, 0.14f, 1.12f), new Color(0.95f, 0.72f, 0.16f));
+            AddDecorChild(wObj.transform, PrimitiveType.Cylinder, "GantryArch",
+                new Vector3(0f, 0.88f, 0f), new Vector3(0.45f, 0.25f, 0.55f), new Color(0.25f, 0.30f, 0.38f));
+        }
+        else if (type == WorkshopType.CompostGreenhouse)
+        {
+            GameObject dome = AddDecorChild(wObj.transform, PrimitiveType.Sphere, "GreenhouseDome",
+                new Vector3(0f, 0.62f, 0f), new Vector3(0.92f, 0.70f, 0.92f), new Color(0.42f, 0.88f, 0.52f, 0.62f));
+            MakeTranslucentURP(dome, new Color(0.42f, 0.88f, 0.52f, 0.58f));
+        }
+        else if (type == WorkshopType.RoboticsSensorLab)
+        {
+            AddDecorChild(wObj.transform, PrimitiveType.Cylinder, "AntennaMast",
+                new Vector3(0.26f, 0.95f, 0f), new Vector3(0.08f, 0.55f, 0.08f), new Color(0.24f, 0.28f, 0.36f));
+            AddDecorChild(wObj.transform, PrimitiveType.Sphere, "BeaconLight",
+                new Vector3(0.26f, 1.52f, 0f), new Vector3(0.22f, 0.22f, 0.22f), new Color(0.25f, 0.74f, 1.0f));
+            AddDecorChild(wObj.transform, PrimitiveType.Cube, "RoofTrim",
+                new Vector3(0f, 0.58f, 0f), new Vector3(1.06f, 0.12f, 1.10f), new Color(0.22f, 0.44f, 0.82f));
+        }
 
         NavMeshObstacle obs = wObj.AddComponent<NavMeshObstacle>();
         obs.carving = true;
@@ -177,6 +235,11 @@ public class SchoolCoreSystems : MonoBehaviour
 
     public bool TryBuildAdditionalCleanBot(int targetFloor)
     {
+        if (SchoolProgressionTree.IsNodeUnlocked("H3"))
+        {
+            ShowBanner("'Emektar Ekip' aktif: yeni robot üretimi kapalı!");
+            return false;
+        }
         if (!SchoolSkillTree.IsUnlocked(SkillId.CleanBotUnlock)) return false;
         int botCost = 140;
         if (RecyclingBin.SchoolBudget < botCost) return false;
@@ -191,6 +254,32 @@ public class SchoolCoreSystems : MonoBehaviour
     {
         Renderer r = obj.GetComponent<Renderer>();
         if (r != null) r.material.color = col;
+    }
+
+    GameObject AddDecorChild(Transform parent, PrimitiveType type, string name, Vector3 localPos, Vector3 localScale, Color col)
+    {
+        GameObject child = GameObject.CreatePrimitive(type);
+        child.name = name;
+        Destroy(child.GetComponent<Collider>());
+        child.transform.SetParent(parent, false);
+        child.transform.localPosition = localPos;
+        child.transform.localScale = localScale;
+        ApplyMatColor(child, col);
+        return child;
+    }
+
+    void MakeTranslucentURP(GameObject obj, Color col)
+    {
+        Renderer r = obj.GetComponent<Renderer>();
+        if (r == null) return;
+        Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
+        if (sh == null) sh = Shader.Find("Sprites/Default");
+        Material mat = new Material(sh);
+        mat.color = col;
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
+        if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+        mat.renderQueue = 3000;
+        r.material = mat;
     }
 
     // ========================================================================
@@ -208,7 +297,12 @@ public class SchoolCoreSystems : MonoBehaviour
 
     public bool TrySpawnUnit(UnitRole role, int cost)
     {
-        if (RecyclingBin.SchoolBudget < cost) return false;
+        return SpawnUnitAndReturn(role, cost) != null;
+    }
+
+    public SelectableUnit SpawnUnitAndReturn(UnitRole role, int cost)
+    {
+        if (RecyclingBin.SchoolBudget < cost) return null;
         RecyclingBin.SchoolBudget -= cost;
 
         GameObject unitObj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
@@ -236,7 +330,7 @@ public class SchoolCoreSystems : MonoBehaviour
         su.SetRole(role);
 
         ShowBanner($"Yeni {su.GetRoleShortTurkish()} göreve başladı!");
-        return true;
+        return su;
     }
 
     public bool DismissOneJanitor()
@@ -246,6 +340,9 @@ public class SchoolCoreSystems : MonoBehaviour
             SelectableUnit u = SelectableUnit.AllUnits[i];
             if (u != null && u.unitRole == UnitRole.Janitor)
             {
+                if (SchoolTraitsAndStaff.Instance != null)
+                    return SchoolTraitsAndStaff.Instance.DismissSpecificJanitor(u);
+
                 u.DropCarriedWasteOnGround();
                 Destroy(u.gameObject);
                 ShowBanner($"1 Maaşlı Hademe işten ayrıldı (Günlük -{janitorDailyWage} TL maaş yükü azaldı).");
@@ -253,6 +350,154 @@ public class SchoolCoreSystems : MonoBehaviour
             }
         }
         return false;
+    }
+
+    public void ModifyAdminPower(float delta)
+    {
+        if (SchoolDataHub.Instance == null) return;
+        SchoolDataHub.Instance.State.adminPower = Mathf.Clamp(SchoolDataHub.Instance.State.adminPower + delta, 0f, 200f);
+    }
+
+    public void ModifyCampusTension(float delta)
+    {
+        if (SchoolDataHub.Instance == null) return;
+        SchoolDataHub.Instance.State.campusTension = Mathf.Clamp(SchoolDataHub.Instance.State.campusTension + delta, 0f, 100f);
+    }
+
+    public void ApplyWorkshopVisualForLevel(WorkshopStation ws)
+    {
+        if (ws == null) return;
+        if (!ws.isUnlocked || ws.stationLevel <= 0)
+        {
+            ws.transform.localScale = new Vector3(3.4f, 1.7f, 2.2f);
+            ApplyMatColor(ws.gameObject, new Color(0.78f, 0.80f, 0.83f));
+            return;
+        }
+
+        Color col = new Color(0.95f, 0.78f, 0.22f);
+        if (ws.workshopType == WorkshopType.CompostGreenhouse) col = new Color(0.36f, 0.74f, 0.38f);
+        else if (ws.workshopType == WorkshopType.RoboticsSensorLab) col = new Color(0.35f, 0.58f, 0.92f);
+
+        ApplyMatColor(ws.gameObject, col);
+        ws.transform.localScale = new Vector3(3.4f + (ws.stationLevel - 1) * 0.35f, 1.7f + (ws.stationLevel - 1) * 0.45f, 2.2f);
+    }
+
+    public SelectableUnit SpawnUnitFreeForLoad(UnitRole role, Vector3 pos, int assignedFloor, bool isAuto, JanitorProfile profile)
+    {
+        GameObject unitObj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        int idx = SelectableUnit.AllUnits.Count + 1;
+        unitObj.name = $"{role}_{idx}";
+        unitObj.transform.position = pos;
+
+        GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        ring.name = "SelectionVisual";
+        Destroy(ring.GetComponent<Collider>());
+        ring.transform.SetParent(unitObj.transform);
+        ring.transform.localPosition = new Vector3(0f, -0.95f, 0f);
+        ring.transform.localScale = new Vector3(1.4f, 0.05f, 1.4f);
+        ApplyMatColor(ring, new Color(0.25f, 0.92f, 0.45f));
+
+        NavMeshAgent agent = unitObj.AddComponent<NavMeshAgent>();
+        agent.speed = 5.8f;
+        agent.acceleration = 16f;
+        agent.angularSpeed = 360f;
+        agent.radius = 0.35f;
+
+        SelectableUnit su = unitObj.AddComponent<SelectableUnit>();
+        su.selectionVisual = ring;
+        su.SetRole(role);
+        su.assignedFloorIndex = Mathf.Clamp(assignedFloor, 0, 3);
+        su.isAutonomous = isAuto;
+        if (role == UnitRole.Janitor && profile != null)
+            su.janitorProfile = profile;
+        return su;
+    }
+
+    public void CycleCanteenPolicy()
+    {
+        if (SchoolDataHub.Instance == null) return;
+        var st = SchoolDataHub.Instance.State;
+        if (st.adminPower < 6f) { ShowBanner("Yetersiz İdari Güç! (6 İG gerekli)"); return; }
+        st.adminPower -= 6f;
+        st.canteenPolicy = (CanteenPolicyLevel)(((int)st.canteenPolicy + 1) % 3);
+        greenCanteenActive = (st.canteenPolicy == CanteenPolicyLevel.EcoStrict);
+        greenCanteenUnlocked = greenCanteenUnlocked || greenCanteenActive;
+        ShowBanner($"Kantin Politikası: {GetCanteenPolicyLabel()} (-6 İG)");
+    }
+
+    public void CycleDisciplineLevel()
+    {
+        if (SchoolDataHub.Instance == null) return;
+        var st = SchoolDataHub.Instance.State;
+        if (st.adminPower < 6f) { ShowBanner("Yetersiz İdari Güç! (6 İG gerekli)"); return; }
+        st.adminPower -= 6f;
+        st.disciplineLevel = (DisciplineLevel)(((int)st.disciplineLevel + 1) % 3);
+        ShowBanner($"Disiplin Sertliği: {GetDisciplineLabel()} (-6 İG)");
+    }
+
+    public void CycleBellRhythm()
+    {
+        if (SchoolDataHub.Instance == null) return;
+        var st = SchoolDataHub.Instance.State;
+        if (st.adminPower < 6f) { ShowBanner("Yetersiz İdari Güç! (6 İG gerekli)"); return; }
+        st.adminPower -= 6f;
+        st.bellRhythm = (BellRhythmLevel)(((int)st.bellRhythm + 1) % 3);
+        ShowBanner($"Ders/Teneffüs Ritmi: {GetBellRhythmLabel()} (-6 İG)");
+    }
+
+    public void CycleBudgetProfile()
+    {
+        if (SchoolDataHub.Instance == null) return;
+        var st = SchoolDataHub.Instance.State;
+        if (st.adminPower < 6f) { ShowBanner("Yetersiz İdari Güç! (6 İG gerekli)"); return; }
+        st.adminPower -= 6f;
+        st.budgetProfile = (BudgetAllocationProfile)(((int)st.budgetProfile + 1) % 4);
+        ShowBanner($"Bütçe Önceliği: {GetBudgetProfileLabel()} (-6 İG)");
+    }
+
+    public string GetCanteenPolicyLabel()
+    {
+        var p = (SchoolDataHub.Instance != null) ? SchoolDataHub.Instance.State.canteenPolicy : CanteenPolicyLevel.Balanced;
+        switch (p)
+        {
+            case CanteenPolicyLevel.FreeCheap: return "Serbest/Ucuz";
+            case CanteenPolicyLevel.EcoStrict: return "Katı Eko";
+            default: return "Dengeli";
+        }
+    }
+
+    public string GetDisciplineLabel()
+    {
+        var p = (SchoolDataHub.Instance != null) ? SchoolDataHub.Instance.State.disciplineLevel : DisciplineLevel.Balanced;
+        switch (p)
+        {
+            case DisciplineLevel.Lax: return "Gevşek";
+            case DisciplineLevel.Strict: return "Katı";
+            default: return "Dengeli";
+        }
+    }
+
+    public string GetBellRhythmLabel()
+    {
+        var p = (SchoolDataHub.Instance != null) ? SchoolDataHub.Instance.State.bellRhythm : BellRhythmLevel.Standard;
+        switch (p)
+        {
+            case BellRhythmLevel.ShortBreaks: return "Kısa Teneffüs";
+            case BellRhythmLevel.ExtendedBreaks: return "Uzun Teneffüs";
+            default: return "Standart";
+        }
+    }
+
+    public string GetBudgetProfileLabel()
+    {
+        var p = (SchoolDataHub.Instance != null) ? SchoolDataHub.Instance.State.budgetProfile : BudgetAllocationProfile.Balanced;
+        switch (p)
+        {
+            case BudgetAllocationProfile.StaffFocused: return "Kadro Odaklı";
+            case BudgetAllocationProfile.RoboticsFocused: return "Robot/Ar-Ge";
+            case BudgetAllocationProfile.CultureFocused: return "Eko-Kültür";
+            default: return "Dengeli";
+        }
     }
 
     public void ApplyClubLessonPenalty(float dt)
@@ -339,9 +584,20 @@ public class SchoolCoreSystems : MonoBehaviour
         if (SchoolRTSManager.Instance.CurrentPeriod == SchoolPeriod.Lesson) return;
 
         earlyBellCooldown = 55f;
-        ModifyMorale(-12f);
-        SchoolRTSManager.Instance.SkipBreakAndStartNextLesson();
-        ShowBanner("ANONS: Teneffüs erken bitirildi! Öğrenciler sınıflara döndü (Moral -%12).");
+        bool isExam = (SchoolCalendarAndInspector.Instance != null && SchoolCalendarAndInspector.Instance.IsExamWeek);
+        if (isExam)
+        {
+            ModifyMorale(-20f);
+            ModifyCampusTension(10f);
+            SchoolRTSManager.Instance.SkipBreakAndStartNextLesson();
+            ShowBanner("SINAV HAFTASI ERKEN ZİLİ! Öğrenciler tepkili (Moral -%20, Gerilim +10).");
+        }
+        else
+        {
+            ModifyMorale(-12f);
+            SchoolRTSManager.Instance.SkipBreakAndStartNextLesson();
+            ShowBanner("ANONS: Teneffüs erken bitirildi! Öğrenciler sınıflara döndü (Moral -%12).");
+        }
     }
 
     // Müdür Megafonu 2: Temizlik Seferberliği!
@@ -388,6 +644,9 @@ public class SchoolCoreSystems : MonoBehaviour
 
     public string GetCalendarStatusLine()
     {
+        if (SchoolCalendarAndInspector.Instance != null && SchoolRTSManager.Instance != null)
+            return SchoolCalendarAndInspector.Instance.GetUpcomingCalendarBanner(SchoolRTSManager.Instance.currentDay);
+
         switch (GetDayOfWeekIndex())
         {
             case 0: return "Yarın: Meyve Günü (Yemekhane Organik x2.3)";
@@ -401,41 +660,71 @@ public class SchoolCoreSystems : MonoBehaviour
 
     public float GetWorkshopSpeedEventMultiplier()
     {
-        // Perşembe (Proje & Atölye Sergisi) gününde tüm atölyeler 1.8x hızlı üretir!
-        return (GetDayOfWeekIndex() == 3) ? 1.8f : 1.0f;
+        int day = (SchoolRTSManager.Instance != null) ? SchoolRTSManager.Instance.currentDay : 1;
+        float mult = (day == 24 || GetDayOfWeekIndex() == 3) ? 1.5f : 1.0f;
+
+        if (SchoolDataHub.Instance != null)
+        {
+            mult *= SchoolDataHub.Instance.GetAggregateWorkshopSpeedMultiplier();
+            if (SchoolDataHub.Instance.State.budgetProfile == BudgetAllocationProfile.RoboticsFocused)
+                mult *= 1.22f;
+            else if (SchoolDataHub.Instance.State.budgetProfile == BudgetAllocationProfile.StaffFocused)
+                mult *= 0.85f;
+        }
+        if (SchoolTraitsAndStaff.Instance != null)
+            mult *= SchoolTraitsAndStaff.Instance.GetTeacherRdSpeedMultiplier();
+        if (SchoolProgressionTree.IsNodeUnlocked("M3"))
+            mult *= 1.15f;
+        if (SchoolProgressionTree.IsNodeUnlocked("F2"))
+            mult *= 1.25f;
+
+        return mult;
     }
 
     public float GetZoneWasteIntervalMultiplier(WasteSourceZone zone)
     {
         // Değer küçüldükçe atık DAHA HIZLI çıkar, büyüdükçe DAHA AZ atık çıkar!
         float intervalMult = 1.0f;
-        int dow = GetDayOfWeekIndex();
+
+        if (SchoolDataHub.Instance != null)
+        {
+            intervalMult /= SchoolDataHub.Instance.GetAggregateWasteRateMultiplier();
+            var st = SchoolDataHub.Instance.State;
+            if (zone != null && zone.zoneName.Contains("Kantin"))
+            {
+                if (st.canteenPolicy == CanteenPolicyLevel.FreeCheap) intervalMult *= 0.78f;
+                else if (st.canteenPolicy == CanteenPolicyLevel.EcoStrict) intervalMult *= 1.38f;
+            }
+            if (st.disciplineLevel == DisciplineLevel.Strict) intervalMult *= 1.18f;
+            else if (st.disciplineLevel == DisciplineLevel.Lax) intervalMult *= 0.88f;
+
+            if (st.campusTension > 60f) intervalMult *= 0.82f;
+        }
 
         if (zone != null)
         {
+            if (SchoolCalendarAndInspector.Instance != null)
+                intervalMult *= SchoolCalendarAndInspector.Instance.GetSeasonWasteIntervalMultiplier(zone);
+
+            if (SchoolTraitsAndStaff.Instance != null)
+                intervalMult *= SchoolTraitsAndStaff.Instance.GetTeacherWasteMultiplierForFloor(zone.floorIndex);
+
             if (WaterDispenserDevice.HasDispenserOnFloor(zone.transform.position.y))
                 intervalMult *= 1.8f;
 
             if (SchoolSkillTree.IsUnlocked(SkillId.ZeroWasteFlag))
-                intervalMult *= 1.85f; // Eko-Kültür Zirvesi: Kaynağında toplam atık yarıya yakın azalır!
+                intervalMult *= 1.85f;
 
-            // Politikalar (Kaynağında Azaltma):
             if (greenCanteenActive && zone.zoneName.Contains("Kantin"))
-                intervalMult *= 2.2f; // %55 daha az kantin atığı!
+                intervalMult *= 2.2f;
 
             if (portionPlanningActive && zone.zoneName.Contains("Yemekhane"))
-                intervalMult *= 1.65f; // %40 daha az yemekhane israfı!
+                intervalMult *= 1.65f;
 
-            // Haftalık Takvim Krizleri:
-            if (dow == 1 && zone.zoneName.Contains("Yemekhane"))
-                intervalMult *= 0.43f; // Salı Meyve Günü -> Organik atık 2.3x hızlı!
-            else if (dow == 2 && (zone.zoneName.Contains("Kantin") || zone.zoneName.Contains("Bahce")))
-                intervalMult *= 0.38f; // Çarşamba Basketbol Turnuvası -> Bahçe & Kantin 2.6x hızlı!
-            else if (dow == 3 && zone.zoneName.Contains("Sinif"))
-                intervalMult *= 0.45f; // Perşembe Proje Sergisi -> Sınıflarda kağıt 2.2x hızlı!
+            if (SchoolLifeAndLeague.Instance != null && zone.zoneName.Contains("Yemekhane"))
+                intervalMult *= SchoolLifeAndLeague.Instance.GetCafeteriaMenuWasteIntervalMultiplier();
         }
 
-        // Öğrenci morali çok düşükse kuralları umursamazlar ve daha sık çöp çıkarırlar
         if (studentMorale < 40f)
             intervalMult *= 0.75f;
 
@@ -445,13 +734,42 @@ public class SchoolCoreSystems : MonoBehaviour
     // Gün Sonu (16:30) Finansal ve Ekolojik Kapanış
     public void OnSchoolDayCompleted(int completedDay)
     {
-        int canteenIncome = greenCanteenActive ? 55 : 120;
+        if (SchoolDataHub.Instance != null)
+            greenCanteenActive = (SchoolDataHub.Instance.State.canteenPolicy == CanteenPolicyLevel.EcoStrict);
+
+        int canteenIncome = 110;
+        if (SchoolDataHub.Instance != null)
+        {
+            var st = SchoolDataHub.Instance.State;
+            if (st.canteenPolicy == CanteenPolicyLevel.FreeCheap) canteenIncome += 30;
+            else if (st.canteenPolicy == CanteenPolicyLevel.EcoStrict) canteenIncome -= 35;
+
+            if (st.disciplineLevel == DisciplineLevel.Strict) { ModifyMorale(-2.5f); ModifyCampusTension(3f); }
+            else if (st.disciplineLevel == DisciplineLevel.Lax) { ModifyMorale(2f); ModifyCampusTension(-2f); }
+
+            if (st.bellRhythm == BellRhythmLevel.ShortBreaks) { academicSuccess = Mathf.Clamp(academicSuccess + 2.5f, 0f, 100f); ModifyMorale(-2f); }
+            else if (st.bellRhythm == BellRhythmLevel.ExtendedBreaks) { academicSuccess = Mathf.Clamp(academicSuccess - 1.5f, 0f, 100f); ModifyMorale(3f); }
+
+            // İdari Güç günlük yenileme
+            ModifyAdminPower(6f + (studentMorale >= 75f ? 2f : 0f));
+        }
+
         int portionSaving = portionPlanningActive ? 45 : 0;
         int academicGrant = (academicSuccess >= 75f) ? 60 : (academicSuccess < 50f ? -40 : 0);
 
-        int janitorCount = CountUnitsByRole(UnitRole.Janitor);
-        int totalWages = janitorCount * janitorDailyWage;
-        int botMaintenance = CleanBotAgent.AllBots.Count * 8; // Robotlar hademe maaşına (35 TL) kıyasla sadece 8 TL şarj/bakım harcar!
+        int totalWages = 0;
+        for (int i = 0; i < SelectableUnit.AllUnits.Count; i++)
+        {
+            SelectableUnit u = SelectableUnit.AllUnits[i];
+            if (u != null && u.unitRole == UnitRole.Janitor)
+            {
+                totalWages += (u.janitorProfile != null) ? u.janitorProfile.GetEffectiveDailyWage() : janitorDailyWage;
+            }
+        }
+        if (SchoolDataHub.Instance != null && SchoolDataHub.Instance.State.budgetProfile == BudgetAllocationProfile.RoboticsFocused)
+            totalWages = Mathf.RoundToInt(totalWages * 1.1f);
+
+        int botMaintenance = CleanBotAgent.AllBots.Count * 15;
 
         int weeklyBonus = 0;
         if (((completedDay - 1) % 5) == 4 && SchoolRTSManager.Instance != null)
@@ -461,34 +779,56 @@ public class SchoolCoreSystems : MonoBehaviour
         }
 
         int greenFlagGrant = SchoolSkillTree.IsUnlocked(SkillId.ZeroWasteFlag) ? 180 : 0;
-        int netChange = canteenIncome + portionSaving + academicGrant + weeklyBonus + greenFlagGrant - totalWages - botMaintenance;
+        int factoryCommission = SchoolProgressionTree.IsNodeUnlocked("F2") ? 65 : 0;
+        if (SchoolProgressionTree.IsNodeUnlocked("H3")) ModifyMorale(4f);
+        if (SchoolProgressionTree.IsNodeUnlocked("F3")) ModifyMorale(-3f);
+        if (SchoolProgressionTree.IsNodeUnlocked("R4")) ModifyCampusTension(2f);
+
+        int netChange = canteenIncome + portionSaving + academicGrant + weeklyBonus + greenFlagGrant + factoryCommission - totalWages - botMaintenance;
         RecyclingBin.SchoolBudget += netChange;
 
-        // Kırık Camlar Etkisi: Gün sonunda yerde çok fazla temizlenmemiş çöp bırakıldıysa moral ve bilinç düşer!
         int uncollectedGroundWaste = 0;
-        foreach (WasteItem w in FindObjectsByType<WasteItem>())
+        for (int i = 0; i < WasteItem.AllItems.Count; i++)
         {
+            WasteItem w = WasteItem.AllItems[i];
             if (w != null && !w.isPickedUp) uncollectedGroundWaste++;
         }
 
         if (uncollectedGroundWaste > 15)
         {
             ModifyMorale(-6f);
+            ModifyCampusTension(8f);
             if (SchoolRTSManager.Instance != null)
                 SchoolRTSManager.Instance.studentEcoAwareness = Mathf.Clamp(SchoolRTSManager.Instance.studentEcoAwareness - 4f, 0f, 100f);
         }
         else if (uncollectedGroundWaste <= 4)
         {
             ModifyMorale(4f);
+            ModifyCampusTension(-5f);
         }
 
-        // Çarşamba Turnuva günü moral bonusu
-        if (((completedDay - 1) % 5) == 2)
-            ModifyMorale(6f);
-
         string sign = netChange >= 0 ? "+" : "";
-        string fridayTag = weeklyBonus > 0 ? $" (Cuma Teşviki: +{weeklyBonus} TL!)" : "";
-        ShowBanner($"Gün {completedDay} Bilançosu: {sign}{netChange} TL (Gelir/Hibe: +{canteenIncome + portionSaving + greenFlagGrant + Mathf.Max(0, academicGrant)}, Maaş/Bakım: -{totalWages + botMaintenance}){fridayTag}");
+        string fridayTag = weeklyBonus > 0 ? $" (Haftalık Teşvik: +{weeklyBonus} TL!)" : "";
+        ShowBanner($"Gün {completedDay} Bilançosu: {sign}{netChange} TL (Gelir/Hibe: +{canteenIncome + portionSaving + greenFlagGrant + factoryCommission + Mathf.Max(0, academicGrant)}, Maaş/Bakım: -{totalWages + botMaintenance}){fridayTag}");
+
+        // İflas & Acil Kurtarma Kredisi kontrolü
+        if (RecyclingBin.SchoolBudget < 0)
+        {
+            consecutiveNegativeBudgetDays++;
+            if (consecutiveNegativeBudgetDays == 1)
+            {
+                ModifyCampusTension(6f);
+                PrincipalDeskAndSocial.Instance?.PushEmergencyBailoutEvent();
+            }
+            else if (consecutiveNegativeBudgetDays >= 3 && RecyclingBin.SchoolBudget < -80)
+            {
+                SchoolCalendarAndInspector.Instance?.TriggerBankruptcyGameOver();
+            }
+        }
+        else
+        {
+            consecutiveNegativeBudgetDays = 0;
+        }
     }
 
     public void ShowBanner(string msg)
@@ -496,20 +836,5 @@ public class SchoolCoreSystems : MonoBehaviour
         lastFinanceReport = msg;
         financeReportTimer = 6.5f;
         Debug.Log($"[OKUL YÖNETİMİ] {msg}");
-    }
-
-    void OnGUI()
-    {
-        if (SchoolSkillTree.IsTreeWindowOpen) return;
-        if (financeReportTimer <= 0f || string.IsNullOrEmpty(lastFinanceReport)) return;
-
-        BinPlacementManager.EnsureCleanStyles();
-        float w = 620f;
-        float h = 28f;
-        float x = (Screen.width - w) * 0.5f;
-        float y = 14f;
-
-        BinPlacementManager.DrawCleanPanel(new Rect(x, y, w, h), new Color(0.95f, 0.98f, 0.95f, 0.97f));
-        GUI.Label(new Rect(x + 10f, y + 3f, w - 20f, 22f), lastFinanceReport, BinPlacementManager.GetCenterLabelStyle());
     }
 }

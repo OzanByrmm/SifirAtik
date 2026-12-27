@@ -10,7 +10,60 @@ public enum UnitTaskMode
 
 public class RTSUnitController : MonoBehaviour
 {
+    public static RTSUnitController Instance { get; private set; }
     public static bool IsUnitDrawerOpen { get; private set; } = false;
+    public static bool HasEverSelectedUnit = false;
+
+    public int SelectedCount => selectedUnits.Count;
+    public UnitTaskMode CurrentTaskMode => currentTaskMode;
+    public string GetSelectionHeaderLabelPublic() => GetSelectionHeaderLabel();
+    public bool IsFirstSelectedAutonomous() => selectedUnits.Count > 0 && selectedUnits[0] != null && selectedUnits[0].isAutonomous;
+    public int GetFirstSelectedAssignedFloor() => (selectedUnits.Count > 0 && selectedUnits[0] != null) ? selectedUnits[0].assignedFloorIndex : 0;
+    public bool AnySelectedUnitHasActiveAreaPublic() => AnySelectedUnitHasActiveArea();
+    public float GetCurrentAreaSizePublic() => GetCurrentAreaSize();
+
+    public void ToggleSelectedAutonomous()
+    {
+        if (selectedUnits.Count == 0) return;
+        bool nextState = !IsFirstSelectedAutonomous();
+        for (int i = 0; i < selectedUnits.Count; i++)
+            if (selectedUnits[i] != null) selectedUnits[i].isAutonomous = nextState;
+    }
+
+    public void AssignSelectedToFloor(int floor)
+    {
+        for (int i = 0; i < selectedUnits.Count; i++)
+            if (selectedUnits[i] != null) selectedUnits[i].AssignFloorShift(floor);
+        if (SchoolFloorFocus.Instance != null)
+            SchoolFloorFocus.Instance.SetActiveFloor(floor);
+    }
+
+    public void ToggleAreaPlaceMode()
+    {
+        if (AnySelectedUnitHasActiveArea()) return;
+        SetTaskMode(currentTaskMode == UnitTaskMode.AreaPlace ? UnitTaskMode.None : UnitTaskMode.AreaPlace);
+    }
+
+    public void ToggleCollectMode()
+    {
+        SetTaskMode(currentTaskMode == UnitTaskMode.Collect ? UnitTaskMode.None : UnitTaskMode.Collect);
+    }
+
+    public void CloseUnitPanel()
+    {
+        isTaskPanelOpen = false;
+        SetTaskMode(UnitTaskMode.None);
+    }
+
+    void Awake()
+    {
+        Instance = this;
+    }
+
+    public static void ResetStaticState()
+    {
+        IsUnitDrawerOpen = false;
+    }
 
     [Header("Referans")]
     public Camera mainCamera;
@@ -54,6 +107,15 @@ public class RTSUnitController : MonoBehaviour
         CreateGeneralDumpsterIfNeeded();
     }
 
+    void OnDestroy()
+    {
+        if (boxTexture != null)
+        {
+            Destroy(boxTexture);
+            boxTexture = null;
+        }
+    }
+
     void CreateGeneralDumpsterIfNeeded()
     {
         foreach (RecyclingBin b in RecyclingBin.AllBins)
@@ -83,9 +145,9 @@ public class RTSUnitController : MonoBehaviour
     void Update()
     {
         IsUnitDrawerOpen = (isTaskPanelOpen && selectedUnits.Count > 0
-            && !BinPlacementManager.IsAnyManagementDrawerOpen() && !SchoolSkillTree.IsTreeWindowOpen);
+            && !BinPlacementManager.IsAnyManagementDrawerOpen() && !GameStateManager.IsAnyFullscreenModalOpen);
 
-        if (SchoolSkillTree.IsTreeWindowOpen || BinPlacementManager.IsPlacing || BinPlacementManager.BlockUnitInputThisFrame)
+        if (GameStateManager.IsAnyFullscreenModalOpen || BinPlacementManager.IsPlacing || BinPlacementManager.BlockUnitInputThisFrame)
         {
             isLeftDragging = false;
             validLeftClickStarted = false;
@@ -312,6 +374,7 @@ public class RTSUnitController : MonoBehaviour
                 selectedUnits.Add(unit);
                 unit.SetSelected(true);
                 isTaskPanelOpen = true;
+                HasEverSelectedUnit = true;
                 BinPlacementManager.CloseAllBottomDrawers();
             }
         }
@@ -348,6 +411,7 @@ public class RTSUnitController : MonoBehaviour
         if (selectedUnits.Count > 0)
         {
             isTaskPanelOpen = true;
+            HasEverSelectedUnit = true;
             BinPlacementManager.CloseAllBottomDrawers();
         }
     }
@@ -499,11 +563,11 @@ public class RTSUnitController : MonoBehaviour
         if (selectedUnits.Count == 0) return;
 
         Rect boxRect = GetScreenRect(rightDragStartPos, Input.mousePosition);
-        WasteItem[] allWaste = FindObjectsByType<WasteItem>();
 
-        foreach (WasteItem waste in allWaste)
+        for (int i = 0; i < WasteItem.AllItems.Count; i++)
         {
-            if (waste.isPickedUp || waste.isBeingCollected) continue;
+            WasteItem waste = WasteItem.AllItems[i];
+            if (waste == null || waste.isPickedUp || waste.isBeingCollected) continue;
             Renderer r = waste.GetComponentInChildren<Renderer>();
             if (r != null && !r.enabled) continue;
 
@@ -570,7 +634,7 @@ public class RTSUnitController : MonoBehaviour
 
     void OnGUI()
     {
-        if (SchoolSkillTree.IsTreeWindowOpen) return;
+        if (GameStateManager.IsAnyFullscreenModalOpen) return;
 
         if (isLeftDragging && !BinPlacementManager.IsPlacing)
         {
@@ -580,75 +644,6 @@ public class RTSUnitController : MonoBehaviour
         if (isRightDragging && currentTaskMode == UnitTaskMode.Collect && selectedUnits.Count > 0)
         {
             DrawScreenBox(rightDragStartPos, Input.mousePosition, new Color(1f, 0.6f, 0.1f, 0.25f), new Color(1f, 0.7f, 0.1f, 0.9f));
-        }
-
-        // Seçili Birim Barı: Otonom Vardiya Aç/Kapa + Tek Tıkla 4 Kata Vardiya Atama ([Z] [1] [2] [3]) + Özel Alan!
-        if (IsUnitDrawerOpen)
-        {
-            BinPlacementManager.EnsureCleanStyles();
-
-            float barW = 630f;
-            float barH = 44f;
-            float barX = (Screen.width - barW) * 0.5f;
-            float barY = Screen.height - 54f - barH - 6f;
-
-            BinPlacementManager.DrawCleanPanel(new Rect(barX, barY, barW, barH), BinPlacementManager.CloudWhite);
-
-            GUI.Label(new Rect(barX + 12f, barY + 10f, 92f, 24f), GetSelectionHeaderLabel(), BinPlacementManager.GetBoldLabelStyle());
-
-            // 1. Otonom Mod Aç/Kapa
-            bool autoOn = selectedUnits[0] != null && selectedUnits[0].isAutonomous;
-            Color autoCol = autoOn ? new Color(0.75f, 0.93f, 0.80f) : BinPlacementManager.SoftButtonBg;
-            if (BinPlacementManager.DrawCleanButton(new Rect(barX + 104f, barY + 7f, 96f, 30f), autoOn ? "Otonom ✓" : "Otonom ✕", autoCol))
-            {
-                bool nextState = !autoOn;
-                foreach (var u in selectedUnits)
-                {
-                    if (u != null) u.isAutonomous = nextState;
-                }
-            }
-
-            // 2. Tek Tıkla Kat Vardiyası Atama ([Zemin] [1.Kat] [2.Kat] [3.Kat])
-            GUI.Label(new Rect(barX + 208f, barY + 10f, 60f, 24f), "Vardiya:", BinPlacementManager.GetBoldLabelStyle());
-            string[] flLabels = { "Z", "1", "2", "3" };
-            int curAssigned = (selectedUnits[0] != null) ? selectedUnits[0].assignedFloorIndex : 0;
-
-            for (int f = 0; f < 4; f++)
-            {
-                Color fCol = (curAssigned == f) ? new Color(0.78f, 0.90f, 0.99f) : BinPlacementManager.SoftButtonBg;
-                if (BinPlacementManager.DrawCleanButton(new Rect(barX + 266f + f * 36f, barY + 7f, 32f, 30f), flLabels[f], fCol))
-                {
-                    foreach (var u in selectedUnits)
-                    {
-                        if (u != null) u.AssignFloorShift(f);
-                    }
-                    if (SchoolFloorFocus.Instance != null)
-                        SchoolFloorFocus.Instance.SetActiveFloor(f);
-                }
-            }
-
-            // 3. Özel Bölge / Alan Görevi
-            bool hasActiveArea = AnySelectedUnitHasActiveArea();
-            float calcSize = GetCurrentAreaSize();
-            Color colArea = (currentTaskMode == UnitTaskMode.AreaPlace) ? new Color(0.76f, 0.90f, 0.99f) : BinPlacementManager.SoftButtonBg;
-            if (BinPlacementManager.DrawCleanButton(new Rect(barX + 416f, barY + 7f, 94f, 30f),
-                hasActiveArea ? "Alan Dolu" : $"Alan ({calcSize:F0}m)", colArea) && !hasActiveArea)
-            {
-                SetTaskMode(currentTaskMode == UnitTaskMode.AreaPlace ? UnitTaskMode.None : UnitTaskMode.AreaPlace);
-            }
-
-            // 4. Seçili Kutu Toplama Modu
-            Color colCol = (currentTaskMode == UnitTaskMode.Collect) ? new Color(0.75f, 0.94f, 0.80f) : BinPlacementManager.SoftButtonBg;
-            if (BinPlacementManager.DrawCleanButton(new Rect(barX + 516f, barY + 7f, 70f, 30f), "Topla", colCol))
-            {
-                SetTaskMode(currentTaskMode == UnitTaskMode.Collect ? UnitTaskMode.None : UnitTaskMode.Collect);
-            }
-
-            if (BinPlacementManager.DrawCleanButton(new Rect(barX + barW - 36f, barY + 7f, 28f, 30f), "✕", BinPlacementManager.SoftButtonBg))
-            {
-                isTaskPanelOpen = false;
-                SetTaskMode(UnitTaskMode.None);
-            }
         }
     }
 
@@ -729,13 +724,13 @@ public class ActiveCleaningArea : MonoBehaviour
 
     public WasteItem FindAvailableWasteInArea(Vector3 workerPos)
     {
-        WasteItem[] allWaste = FindObjectsByType<WasteItem>();
         WasteItem best = null;
         float minDist = Mathf.Infinity;
         float halfSize = areaSize * 0.5f;
 
-        foreach (WasteItem w in allWaste)
+        for (int i = 0; i < WasteItem.AllItems.Count; i++)
         {
+            WasteItem w = WasteItem.AllItems[i];
             if (w == null || w.isPickedUp || w.isBeingCollected) continue;
             if (Mathf.Abs(w.transform.position.y - transform.position.y) > 2.0f) continue;
 
@@ -755,7 +750,10 @@ public class ActiveCleaningArea : MonoBehaviour
 
     void OnGUI()
     {
-        if (Camera.main == null || IsExpired || SchoolSkillTree.IsTreeWindowOpen) return;
+        if (Camera.main == null || IsExpired || GameStateManager.IsAnyFullscreenModalOpen) return;
+
+        Renderer rend = GetComponentInChildren<Renderer>();
+        if (rend != null && !rend.enabled) return;
 
         Vector3 screenPos = Camera.main.WorldToScreenPoint(transform.position + Vector3.up * 0.5f);
         if (screenPos.z > 0)

@@ -10,11 +10,17 @@ public class WasteStorageDepot : MonoBehaviour
     public static WasteStorageDepot Instance { get; private set; }
 
     public int[] cleanStockKg = new int[4];
+    public int[] contaminatedByType = new int[4];
     public int contaminatedStockKg = 0;
 
     void Awake()
     {
         Instance = this;
+    }
+
+    public static int GetRawSaleRatePerKg()
+    {
+        return SchoolSkillTree.IsUnlocked(SkillId.IndustrialContract) ? 16 : 10;
     }
 
     public int GetStock(WasteType type)
@@ -38,6 +44,7 @@ public class WasteStorageDepot : MonoBehaviour
 
         if (isContaminated)
         {
+            contaminatedByType[(int)type] += amountKg;
             contaminatedStockKg += amountKg;
             RecyclingBin.TotalRecyclingScore = Mathf.Max(0, RecyclingBin.TotalRecyclingScore - 5);
         }
@@ -53,12 +60,18 @@ public class WasteStorageDepot : MonoBehaviour
         int totalKg = TotalCleanStock;
         if (totalKg <= 0) return;
 
-        int rate = SchoolSkillTree.IsUnlocked(SkillId.IndustrialContract) ? 16 : 10;
-        int earned = totalKg * rate;
+        int rate = GetRawSaleRatePerKg();
+        float saleMult = 1f;
+        if (SchoolDataHub.Instance != null && SchoolDataHub.Instance.State.budgetProfile == BudgetAllocationProfile.CultureFocused)
+            saleMult *= 0.88f;
+        if (SchoolProgressionTree.IsNodeUnlocked("E4"))
+            saleMult *= 0.65f; // Ulusal Yeşil Bayrak: Ticari ham satış -%35
+        int earned = Mathf.RoundToInt(totalKg * rate * saleMult);
         for (int i = 0; i < 4; i++) cleanStockKg[i] = 0;
 
         RecyclingBin.SchoolBudget += earned;
         RecyclingBin.TotalRecyclingScore += totalKg * 2;
+        SchoolAudioAndJuice.Instance?.PlayCashRegister();
         FloatingTextManager.Spawn(transform.position, $"+{earned} TL (Ham Satış)", new Color(0.80f, 0.96f, 0.84f));
     }
 
@@ -67,21 +80,41 @@ public class WasteStorageDepot : MonoBehaviour
         if (contaminatedStockKg <= 0) return;
         int fee = Mathf.Min(RecyclingBin.SchoolBudget, contaminatedStockKg * 6);
         RecyclingBin.SchoolBudget -= fee;
+        for (int i = 0; i < 4; i++) contaminatedByType[i] = 0;
         contaminatedStockKg = 0;
     }
 
     public void PurifyContaminatedBatchByWorker()
     {
         if (contaminatedStockKg <= 0) return;
-        int recovered = Mathf.Min(5, contaminatedStockKg);
-        contaminatedStockKg -= recovered;
-        cleanStockKg[Random.Range(0, 4)] += recovered;
+
+        int remaining = Mathf.Min(5, contaminatedStockKg);
+        int recoveredTotal = 0;
+
+        for (int i = 0; i < 4 && remaining > 0; i++)
+        {
+            if (contaminatedByType[i] <= 0) continue;
+            int take = Mathf.Min(remaining, contaminatedByType[i]);
+            contaminatedByType[i] -= take;
+            cleanStockKg[i] += take;
+            contaminatedStockKg -= take;
+            remaining -= take;
+            recoveredTotal += take;
+        }
+
+        // Eğer eski/harici bir kaynaktan contaminatedStockKg şiştiyse tip uydurmadan temizle
+        if (recoveredTotal == 0 && contaminatedStockKg > 0)
+        {
+            int fallback = Mathf.Min(5, contaminatedStockKg);
+            contaminatedStockKg -= fallback;
+        }
+
         RecyclingBin.TotalRecyclingScore += 10;
     }
 
     void OnGUI()
     {
-        if (Camera.main == null || SchoolSkillTree.IsTreeWindowOpen) return;
+        if (Camera.main == null || GameStateManager.IsAnyFullscreenModalOpen) return;
         Renderer rend = GetComponentInChildren<Renderer>();
         if (rend != null && !rend.enabled) return;
 
@@ -141,7 +174,7 @@ public class WasteChute : MonoBehaviour
 
     void OnGUI()
     {
-        if (Camera.main == null || SchoolSkillTree.IsTreeWindowOpen) return;
+        if (Camera.main == null || GameStateManager.IsAnyFullscreenModalOpen) return;
         Renderer rend = GetComponentInChildren<Renderer>();
         if (rend != null && !rend.enabled) return;
 
@@ -321,6 +354,7 @@ public class WorkshopStation : MonoBehaviour
             {
                 WasteStorageDepot.Instance.contaminatedStockKg = Mathf.Max(0, WasteStorageDepot.Instance.contaminatedStockKg - 2);
                 isBroken = true;
+                SchoolAudioAndJuice.Instance?.PlayAlertTone();
                 FloatingTextManager.Spawn(transform.position, "ARIZA! (Kirli Atık)", new Color(1f, 0.76f, 0.76f), 2.0f);
                 return;
             }
@@ -363,12 +397,23 @@ public class WorkshopStation : MonoBehaviour
                 break;
 
             case WorkshopType.RoboticsSensorLab:
+                bool craftedPart = SchoolProgressionTree.Instance != null
+                    && SchoolProgressionTree.Instance.TryFabricateNextRobotPart(stationLevel, transform.position);
                 SchoolCoreSystems.Instance.smartSensorStock++;
                 int techBonus = (stationLevel >= 2) ? 35 : 0;
                 if (techBonus > 0) RecyclingBin.SchoolBudget += techBonus;
                 RecyclingBin.TotalRecyclingScore += 30;
-                FloatingTextManager.Spawn(transform.position, "+1 Sensör • +30 P", new Color(0.80f, 0.92f, 1f));
+                if (!craftedPart)
+                    FloatingTextManager.Spawn(transform.position, "+1 Sensör • +30 P", new Color(0.80f, 0.92f, 1f));
                 break;
+        }
+
+        // Hibrit Köprü X2 ('Yeşil Ticaret Kooperatifi'): Her atölye döngüsü bilinç & moral kazandırır!
+        if (SchoolProgressionTree.IsNodeUnlocked("X2"))
+        {
+            if (SchoolRTSManager.Instance != null)
+                SchoolRTSManager.Instance.studentEcoAwareness = Mathf.Clamp(SchoolRTSManager.Instance.studentEcoAwareness + 1.5f, 0f, 100f);
+            SchoolCoreSystems.Instance.ModifyMorale(1f);
         }
     }
 
@@ -381,7 +426,7 @@ public class WorkshopStation : MonoBehaviour
 
     void OnGUI()
     {
-        if (!isUnlocked || Camera.main == null || SchoolSkillTree.IsTreeWindowOpen) return;
+        if (!isUnlocked || Camera.main == null || GameStateManager.IsAnyFullscreenModalOpen) return;
         Renderer rend = GetComponentInChildren<Renderer>();
         if (rend != null && !rend.enabled) return;
 

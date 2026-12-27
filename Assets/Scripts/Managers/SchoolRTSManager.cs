@@ -44,6 +44,10 @@ public class SchoolRTSManager : MonoBehaviour
     private float currentTimeScale = 1f;
     private bool isPaused = false;
 
+    public float CurrentTotalMinutes => currentTotalMinutes;
+    public float CurrentTimeScale => currentTimeScale;
+    public bool IsPaused => isPaused;
+
     void Awake()
     {
         Instance = this;
@@ -76,7 +80,7 @@ public class SchoolRTSManager : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Space))
+        if (Input.GetKeyDown(KeyCode.Space) && !GameStateManager.IsAnyFullscreenModalOpen)
         {
             TogglePause();
         }
@@ -84,10 +88,17 @@ public class SchoolRTSManager : MonoBehaviour
         if (isPaused) return;
 
         float activeRate = lessonMinutesPerRealSec;
+        BellRhythmLevel rhythm = (SchoolDataHub.Instance != null) ? SchoolDataHub.Instance.State.bellRhythm : BellRhythmLevel.Standard;
         if (CurrentPeriod == SchoolPeriod.Recess)
+        {
             activeRate = recessMinutesPerRealSec;
+            if (rhythm == BellRhythmLevel.ShortBreaks) activeRate *= 1.45f;
+            else if (rhythm == BellRhythmLevel.ExtendedBreaks) activeRate *= 0.72f;
+        }
         else if (CurrentPeriod == SchoolPeriod.LunchBreak)
+        {
             activeRate = lunchMinutesPerRealSec;
+        }
 
         currentTotalMinutes += activeRate * Time.deltaTime;
 
@@ -101,6 +112,10 @@ public class SchoolRTSManager : MonoBehaviour
             {
                 SchoolCoreSystems.Instance.OnSchoolDayCompleted(finishedDay);
             }
+            SchoolTraitsAndStaff.Instance?.OnDayCompleted();
+            PrincipalDeskAndSocial.Instance?.OnDayCompleted(finishedDay);
+            SchoolLifeAndLeague.Instance?.OnDayCompleted(finishedDay);
+            SchoolCalendarAndInspector.Instance?.OnDayCompleted(finishedDay);
         }
 
         UpdateSchoolPeriod();
@@ -171,6 +186,7 @@ public class SchoolRTSManager : MonoBehaviour
 
         if (prevPeriod != CurrentPeriod)
         {
+            SchoolAudioAndJuice.Instance?.PlaySchoolBell();
             foreach (StudentNPC student in StudentNPC.AllStudents)
             {
                 if (student != null)
@@ -249,6 +265,23 @@ public class SchoolRTSManager : MonoBehaviour
     {
         GameObject studentsRoot = new GameObject("Okul_Ogrencileri_Pool");
 
+        Shader sh = Shader.Find("Universal Render Pipeline/Lit");
+        if (sh == null) sh = Shader.Find("Standard");
+
+        Material skinMat = new Material(sh) { color = new Color(0.96f, 0.80f, 0.66f), enableInstancing = true };
+        Color[] packPalette = {
+            new Color(0.90f, 0.32f, 0.32f),
+            new Color(0.24f, 0.62f, 0.88f),
+            new Color(0.95f, 0.72f, 0.22f),
+            new Color(0.32f, 0.74f, 0.48f),
+            new Color(0.60f, 0.42f, 0.82f)
+        };
+        Material[] packMats = new Material[packPalette.Length];
+        for (int p = 0; p < packPalette.Length; p++)
+        {
+            packMats[p] = new Material(sh) { color = packPalette[p], enableInstancing = true };
+        }
+
         for (int i = 0; i < activeVisualAgents; i++)
         {
             WasteSourceZone homeClass = (classroomZones.Count > 0)
@@ -274,6 +307,23 @@ public class SchoolRTSManager : MonoBehaviour
                 rend.sharedMaterial = sharedStudentMaterial;
             }
 
+            // Low-poly baş ve sırt çantası silüeti (collider yok, shared material)
+            GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            head.name = "Head";
+            Destroy(head.GetComponent<Collider>());
+            head.transform.SetParent(stObj.transform, false);
+            head.transform.localPosition = new Vector3(0f, 1.08f, 0f);
+            head.transform.localScale = new Vector3(0.62f, 0.56f, 0.62f);
+            head.GetComponent<Renderer>().sharedMaterial = skinMat;
+
+            GameObject pack = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pack.name = "Backpack";
+            Destroy(pack.GetComponent<Collider>());
+            pack.transform.SetParent(stObj.transform, false);
+            pack.transform.localPosition = new Vector3(0f, 0.15f, -0.45f);
+            pack.transform.localScale = new Vector3(0.58f, 0.68f, 0.34f);
+            pack.GetComponent<Renderer>().sharedMaterial = packMats[i % packMats.Length];
+
             NavMeshAgent agent = stObj.AddComponent<NavMeshAgent>();
             agent.speed = Random.Range(8.0f, 10.5f);
             agent.acceleration = 20f;
@@ -284,61 +334,17 @@ public class SchoolRTSManager : MonoBehaviour
             StudentNPC npc = stObj.AddComponent<StudentNPC>();
             npc.homeClassroomZone = homeClass;
             npc.currentFloorIndex = (homeClass != null) ? homeClass.floorIndex : 1;
+            float roll = Random.value;
+            if (roll < 0.15f) npc.SetStudentTrait(StudentTraitType.EcoConscious);
+            else if (roll < 0.27f) npc.SetStudentTrait(StudentTraitType.Apathetic);
+            else if (roll < 0.39f) npc.SetStudentTrait(StudentTraitType.CanteenAddict);
+            else if (roll < 0.47f) npc.SetStudentTrait(StudentTraitType.SecretLitterer);
+            else npc.SetStudentTrait(StudentTraitType.Standard);
             npc.InitializeStaggeredTimer(i, activeVisualAgents);
             npc.OnSchoolPeriodChanged(CurrentPeriod);
         }
     }
 
-    // Sağ Üstteki Minimalist Cloud White Saat, Haftalık Takvim ve Hız Kartı
-    public void DrawTopRightClockCard()
-    {
-        float cardW = 276f;
-        float cardH = 84f;
-        float cardX = Screen.width - cardW - 14f;
-        float cardY = 12f;
-
-        BinPlacementManager.DrawCleanPanel(new Rect(cardX, cardY, cardW, cardH), BinPlacementManager.CloudWhite);
-
-        int hours = Mathf.FloorToInt(currentTotalMinutes / 60f);
-        int mins = Mathf.FloorToInt(currentTotalMinutes % 60f);
-        string dayTag = (SchoolCoreSystems.Instance != null)
-            ? $"{SchoolCoreSystems.Instance.GetDayOfWeekShortTurkish()} (G{currentDay})"
-            : $"Gün {currentDay}";
-        string clockTitle = $"{dayTag}  •  {hours:00}:{mins:00} ({CurrentPeriodLabel})";
-
-        GUI.Label(new Rect(cardX + 8f, cardY + 5f, cardW - 16f, 20f), clockTitle, BinPlacementManager.GetCenterLabelStyle());
-
-        // Haftalık Takvim veya Aktif Ar-Ge Araştırma Satırı
-        if (SchoolSkillTree.Instance != null && SchoolSkillTree.Instance.activeResearch != null)
-        {
-            GUI.Label(new Rect(cardX + 6f, cardY + 25f, cardW - 12f, 18f), SchoolSkillTree.Instance.GetActiveResearchShortStatus(), BinPlacementManager.GetSmallCenterStyle());
-        }
-        else if (SchoolCoreSystems.Instance != null)
-        {
-            GUI.Label(new Rect(cardX + 6f, cardY + 25f, cardW - 12f, 18f), SchoolCoreSystems.Instance.GetCalendarStatusLine(), BinPlacementManager.GetSmallCenterStyle());
-        }
-
-        float btnW = 56f;
-        float btnH = 24f;
-        float startX = cardX + 16f;
-        float btnY = cardY + 50f;
-
-        Color activeCol = new Color(0.76f, 0.93f, 0.80f);
-        Color pauseCol = new Color(0.99f, 0.88f, 0.62f);
-        Color normalCol = BinPlacementManager.SoftButtonBg;
-
-        if (BinPlacementManager.DrawCleanButton(new Rect(startX, btnY, btnW, btnH), "||", isPaused ? pauseCol : normalCol))
-            SetGameSpeed(0f);
-
-        if (BinPlacementManager.DrawCleanButton(new Rect(startX + 62f, btnY, btnW, btnH), "1x", (!isPaused && Mathf.Approximately(currentTimeScale, 1f)) ? activeCol : normalCol))
-            SetGameSpeed(1f);
-
-        if (BinPlacementManager.DrawCleanButton(new Rect(startX + 124f, btnY, btnW, btnH), "2x", (!isPaused && Mathf.Approximately(currentTimeScale, 2f)) ? activeCol : normalCol))
-            SetGameSpeed(2f);
-
-        if (BinPlacementManager.DrawCleanButton(new Rect(startX + 186f, btnY, btnW, btnH), "3x", (!isPaused && Mathf.Approximately(currentTimeScale, 3f)) ? activeCol : normalCol))
-            SetGameSpeed(3f);
-    }
 }
 
 public class WasteSourceZone : MonoBehaviour
@@ -368,6 +374,10 @@ public class StudentNPC : MonoBehaviour
 
     public WasteSourceZone homeClassroomZone;
     public int currentFloorIndex = 1;
+    public StudentTraitType studentTrait = StudentTraitType.Standard;
+
+    private static MaterialPropertyBlock sharedTraitMpb;
+    private Renderer cachedRenderer;
 
     private NavMeshAgent agent;
     private WasteSourceZone currentTargetZone;
@@ -390,6 +400,28 @@ public class StudentNPC : MonoBehaviour
     void Awake()
     {
         agent = GetComponent<NavMeshAgent>();
+        cachedRenderer = GetComponent<Renderer>();
+    }
+
+    public void SetStudentTrait(StudentTraitType newTrait)
+    {
+        studentTrait = newTrait;
+        if (cachedRenderer == null) cachedRenderer = GetComponent<Renderer>();
+        if (cachedRenderer == null) return;
+
+        if (sharedTraitMpb == null) sharedTraitMpb = new MaterialPropertyBlock();
+        Color tint;
+        switch (newTrait)
+        {
+            case StudentTraitType.EcoConscious:   tint = new Color(0.24f, 0.78f, 0.46f); break;
+            case StudentTraitType.Apathetic:      tint = new Color(0.58f, 0.62f, 0.68f); break;
+            case StudentTraitType.CanteenAddict:  tint = new Color(0.92f, 0.68f, 0.25f); break;
+            case StudentTraitType.SecretLitterer: tint = new Color(0.84f, 0.42f, 0.46f); break;
+            default:                              tint = new Color(0.28f, 0.68f, 0.95f); break;
+        }
+        sharedTraitMpb.SetColor("_BaseColor", tint);
+        sharedTraitMpb.SetColor("_Color", tint);
+        cachedRenderer.SetPropertyBlock(sharedTraitMpb);
     }
 
     public void InitializeStaggeredTimer(int index, int total)
@@ -422,26 +454,39 @@ public class StudentNPC : MonoBehaviour
         }
         else if (period == SchoolPeriod.Recess)
         {
-            // Çarşamba Turnuva gününde bahçe ve kantin daha kalabalık olur
-            bool isTournament = (SchoolCoreSystems.Instance != null && SchoolCoreSystems.Instance.GetDayOfWeekIndex() == 2);
+            bool winterClosed = (SchoolCalendarAndInspector.Instance != null && SchoolCalendarAndInspector.Instance.IsWinterCourtyardClosed);
+            bool isTournament = (SchoolRTSManager.Instance.currentDay == 20);
             float r = Random.value;
-            if (isTournament)
+            if (winterClosed)
+            {
+                currentTargetZone = (r < 0.50f) ? SchoolRTSManager.Instance.canteenZone : (r < 0.80f ? SchoolRTSManager.Instance.cafeteriaZone : homeClassroomZone);
+            }
+            else if (isTournament)
             {
                 currentTargetZone = (r < 0.55f) ? SchoolRTSManager.Instance.courtyardZone : SchoolRTSManager.Instance.canteenZone;
             }
             else
             {
-                if (r < 0.45f) currentTargetZone = SchoolRTSManager.Instance.canteenZone;
+                if (studentTrait == StudentTraitType.CanteenAddict && r < 0.70f) currentTargetZone = SchoolRTSManager.Instance.canteenZone;
+                else if (r < 0.45f) currentTargetZone = SchoolRTSManager.Instance.canteenZone;
                 else if (r < 0.85f) currentTargetZone = SchoolRTSManager.Instance.courtyardZone;
                 else currentTargetZone = homeClassroomZone;
             }
         }
         else if (period == SchoolPeriod.LunchBreak)
         {
+            bool winterClosed = (SchoolCalendarAndInspector.Instance != null && SchoolCalendarAndInspector.Instance.IsWinterCourtyardClosed);
             float r = Random.value;
-            if (r < 0.50f) currentTargetZone = SchoolRTSManager.Instance.cafeteriaZone;
-            else if (r < 0.80f) currentTargetZone = SchoolRTSManager.Instance.canteenZone;
-            else currentTargetZone = SchoolRTSManager.Instance.courtyardZone;
+            if (winterClosed)
+            {
+                currentTargetZone = (r < 0.60f) ? SchoolRTSManager.Instance.cafeteriaZone : SchoolRTSManager.Instance.canteenZone;
+            }
+            else
+            {
+                if (r < 0.50f) currentTargetZone = SchoolRTSManager.Instance.cafeteriaZone;
+                else if (r < 0.80f) currentTargetZone = SchoolRTSManager.Instance.canteenZone;
+                else currentTargetZone = SchoolRTSManager.Instance.courtyardZone;
+            }
         }
 
         NavigateToTargetZone();
@@ -592,8 +637,9 @@ public class StudentNPC : MonoBehaviour
     void TryVolunteerCleanNearbyGroundWaste()
     {
         if (Random.value > 0.18f) return; // Her AI tick'te hafif tarama
-        foreach (WasteItem w in FindObjectsByType<WasteItem>())
+        for (int i = WasteItem.AllItems.Count - 1; i >= 0; i--)
         {
+            WasteItem w = WasteItem.AllItems[i];
             if (w == null || w.isPickedUp || w.isBeingCollected) continue;
             if (Mathf.Abs(w.transform.position.y - transform.position.y) > 2.2f) continue;
 
@@ -604,7 +650,7 @@ public class StudentNPC : MonoBehaviour
                 {
                     RecyclingBin.TotalRecyclingScore += 6;
                     FloatingTextManager.Spawn(w.transform.position, "+6 P (Öğrenci Duyarlılığı)", new Color(0.84f, 0.96f, 0.88f), 1.2f);
-                    Destroy(w.gameObject);
+                    WasteItem.Despawn(w);
                     return;
                 }
             }
@@ -623,8 +669,23 @@ public class StudentNPC : MonoBehaviour
         float morale = (SchoolCoreSystems.Instance != null) ? SchoolCoreSystems.Instance.studentMorale : 75f;
         float searchRadius = SchoolRTSManager.Instance.studentBinSearchRadius;
 
-        // Moral düşükse öğrenciler çevre bilinci olsa bile kurallara uymamaya başlar!
+        // Moral, gerilim, disiplin ve öğrenci huyu uyumu etkiler!
+        float tension = (SchoolDataHub.Instance != null) ? SchoolDataHub.Instance.State.campusTension : 10f;
         float effectiveCompliance = awareness * Mathf.Lerp(0.45f, 1.05f, morale / 100f);
+        if (tension > 50f) effectiveCompliance -= (tension - 50f) * 0.45f;
+
+        if (SchoolDataHub.Instance != null)
+        {
+            var disc = SchoolDataHub.Instance.State.disciplineLevel;
+            if (disc == DisciplineLevel.Strict) effectiveCompliance += 14f;
+            else if (disc == DisciplineLevel.Lax) effectiveCompliance -= 10f;
+        }
+
+        if (studentTrait == StudentTraitType.EcoConscious) effectiveCompliance += 28f;
+        else if (studentTrait == StudentTraitType.Apathetic) effectiveCompliance -= 24f;
+        else if (studentTrait == StudentTraitType.SecretLitterer) effectiveCompliance -= 32f;
+
+        effectiveCompliance = Mathf.Clamp(effectiveCompliance, 8f, 98f);
 
         bool wantsToUseBin = Random.Range(0f, 100f) < effectiveCompliance;
         if (wantsToUseBin)
@@ -676,14 +737,7 @@ public class StudentNPC : MonoBehaviour
 
     void DropWasteOnGround(WasteType type)
     {
-        GameObject wasteObj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        wasteObj.transform.localScale = new Vector3(0.45f, 0.45f, 0.45f);
         float floorBaseY = currentFloorIndex * FLOOR_STEP_Y + 0.25f;
-        wasteObj.transform.position = new Vector3(transform.position.x, floorBaseY, transform.position.z);
-
-        WasteItem item = wasteObj.AddComponent<WasteItem>();
-        item.wasteType = type;
-        wasteObj.name = $"Atik_{item.wasteType}";
-        item.ApplyColor();
+        WasteItem.Spawn(type, new Vector3(transform.position.x, floorBaseY, transform.position.z));
     }
 }

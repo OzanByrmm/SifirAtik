@@ -17,6 +17,7 @@ public class SelectableUnit : MonoBehaviour
     [Header("Birim Sınıfı ve Otonom Vardiya")]
     public UnitRole unitRole = UnitRole.Janitor;
     public bool roleAutoAssigned = false;
+    public JanitorProfile janitorProfile;
     [Tooltip("Açık olduğunda birim oyuncu tıklamasa bile sorumlu olduğu katı kendi kendine temizler ve kutuları boşaltır")]
     public bool isAutonomous = true;
     [Range(0, 3)]
@@ -75,11 +76,12 @@ public class SelectableUnit : MonoBehaviour
 
     private float autoDutyCheckTimer = 0f;
     private float radarTimer = 0f;
+    private float patrolInspectTimer = 2f;
 
     private bool isWorking = false;
     private float workTimer = 0f;
     private float currentTaskDuration = 1f;
-    private Texture2D barTex;
+    private static Texture2D sharedBarTex;
 
     public bool IsCarryingWaste => carriedItems.Count > 0;
     public bool IsCarryingSack => isCarryingSack;
@@ -128,9 +130,12 @@ public class SelectableUnit : MonoBehaviour
 
         SetSelected(false);
 
-        barTex = new Texture2D(1, 1);
-        barTex.SetPixel(0, 0, Color.white);
-        barTex.Apply();
+        if (sharedBarTex == null)
+        {
+            sharedBarTex = new Texture2D(1, 1);
+            sharedBarTex.SetPixel(0, 0, Color.white);
+            sharedBarTex.Apply();
+        }
     }
 
     void Start()
@@ -169,6 +174,11 @@ public class SelectableUnit : MonoBehaviour
         {
             ApplyRoleVisualsAndStats();
         }
+
+        if (unitRole == UnitRole.Janitor && janitorProfile == null && SchoolTraitsAndStaff.Instance != null)
+        {
+            janitorProfile = SchoolTraitsAndStaff.Instance.CreateStarterJanitorProfile(Mathf.Max(0, idx));
+        }
     }
 
     public void SetRole(UnitRole newRole)
@@ -199,13 +209,66 @@ public class SelectableUnit : MonoBehaviour
                     break;
             }
         }
+
+        // Low-poly baş ve rol şapkası/yelek bandı (tembel kurulum, collider yok)
+        Transform headTr = transform.Find("UnitHead");
+        if (headTr == null)
+        {
+            GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            head.name = "UnitHead";
+            Destroy(head.GetComponent<Collider>());
+            head.transform.SetParent(transform, false);
+            head.transform.localPosition = new Vector3(0f, 1.12f, 0f);
+            head.transform.localScale = new Vector3(0.58f, 0.58f, 0.58f);
+            head.GetComponent<Renderer>().material.color = new Color(0.95f, 0.79f, 0.64f);
+            headTr = head.transform;
+        }
+
+        Transform oldCap = transform.Find("UnitCap");
+        if (oldCap != null) Destroy(oldCap.gameObject);
+        Transform oldVest = transform.Find("UnitVest");
+        if (oldVest != null) Destroy(oldVest.gameObject);
+
+        if (unitRole == UnitRole.Janitor)
+        {
+            GameObject cap = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            cap.name = "UnitCap";
+            Destroy(cap.GetComponent<Collider>());
+            cap.transform.SetParent(transform, false);
+            cap.transform.localPosition = new Vector3(0f, 1.38f, 0.04f);
+            cap.transform.localScale = new Vector3(0.58f, 0.12f, 0.64f);
+            cap.GetComponent<Renderer>().material.color = new Color(0.14f, 0.22f, 0.36f);
+        }
+        else if (unitRole == UnitRole.EcoClubStudent)
+        {
+            GameObject vest = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            vest.name = "UnitVest";
+            Destroy(vest.GetComponent<Collider>());
+            vest.transform.SetParent(transform, false);
+            vest.transform.localPosition = new Vector3(0f, 0.22f, 0f);
+            vest.transform.localScale = new Vector3(1.06f, 0.34f, 1.06f);
+            vest.GetComponent<Renderer>().material.color = new Color(0.28f, 0.90f, 0.44f);
+        }
+        else if (unitRole == UnitRole.TechClubStudent)
+        {
+            GameObject helmet = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            helmet.name = "UnitCap";
+            Destroy(helmet.GetComponent<Collider>());
+            helmet.transform.SetParent(transform, false);
+            helmet.transform.localPosition = new Vector3(0f, 1.36f, 0.06f);
+            helmet.transform.localScale = new Vector3(0.60f, 0.24f, 0.64f);
+            helmet.GetComponent<Renderer>().material.color = new Color(0.96f, 0.56f, 0.16f);
+        }
     }
 
     public string GetRoleShortTurkish()
     {
         switch (unitRole)
         {
-            case UnitRole.Janitor: return "Hademe";
+            case UnitRole.Janitor:
+                if (janitorProfile != null && !string.IsNullOrEmpty(janitorProfile.fullName))
+                    return $"{janitorProfile.fullName} (Sv.{janitorProfile.level})";
+                return "Hademe";
             case UnitRole.EcoClubStudent: return "Çevre Kulübü";
             case UnitRole.TechClubStudent: return "Teknik Kulüp";
             default: return "Birim";
@@ -302,7 +365,38 @@ public class SelectableUnit : MonoBehaviour
         if (SchoolSkillTree.IsUnlocked(SkillId.MultiCarryBag))
             globalMoveMult *= 1.25f;
 
-        float workSpeedMult = globalMoveMult * ((unitRole == UnitRole.EcoClubStudent) ? 1.35f : 1.0f);
+        if (SchoolDataHub.Instance != null && SchoolDataHub.Instance.State.budgetProfile == BudgetAllocationProfile.StaffFocused)
+            globalMoveMult *= 1.18f;
+        if (SchoolProgressionTree.IsNodeUnlocked("M1"))
+            globalMoveMult *= 1.10f;
+
+        bool mobilizationOn = SchoolCoreSystems.Instance != null && SchoolCoreSystems.Instance.mobilizationTimer > 0f;
+        float traitMoveMult = 1f;
+        float traitWorkMult = 1f;
+        if (unitRole == UnitRole.Janitor && janitorProfile != null)
+        {
+            bool robotOnFloor = false;
+            int myFloor = CurrentFloor;
+            for (int ri = 0; ri < CleanBotAgent.AllBots.Count; ri++)
+            {
+                var rb = CleanBotAgent.AllBots[ri];
+                if (rb != null && rb.CurrentFloor == myFloor) { robotOnFloor = true; break; }
+            }
+            traitMoveMult = janitorProfile.GetMoveSpeedMultiplier(robotOnFloor);
+            bool isRepairing = (targetWorkshop != null && targetWorkshop.isBroken);
+            bool isSweeping = (targetWaste != null);
+            traitWorkMult = janitorProfile.GetWorkSpeedMultiplier(isSweeping, isRepairing, mobilizationOn);
+        }
+
+        if (unitRole == UnitRole.Janitor && SchoolProgressionTree.IsNodeUnlocked("H3"))
+        {
+            traitMoveMult *= 1.35f;
+            traitWorkMult *= 1.35f;
+        }
+
+        float workSpeedMult = globalMoveMult * traitWorkMult * ((unitRole == UnitRole.EcoClubStudent) ? 1.35f : 1.0f);
+        if (unitRole != UnitRole.Janitor && SchoolCalendarAndInspector.Instance != null && SchoolCalendarAndInspector.Instance.IsExamWeek)
+            workSpeedMult *= 0.65f;
         if (SchoolSkillTree.IsUnlocked(SkillId.ErgonomicGear))
             workSpeedMult *= 1.45f;
 
@@ -310,7 +404,7 @@ public class SelectableUnit : MonoBehaviour
 
         if (agent != null)
         {
-            agent.speed = baseMoveSpeed * globalMoveMult;
+            agent.speed = baseMoveSpeed * globalMoveMult * traitMoveMult;
         }
 
         // Teknoloji Doktrini Kademe 1: IoT Sensör & Veri Ağı (Yürürken 10m çevredeki kutuların doluluk durumunu günceller)
@@ -384,6 +478,7 @@ public class SelectableUnit : MonoBehaviour
                 {
                     workTimer = 0f;
                     targetDepot.PurifyContaminatedBatchByWorker();
+                    if (unitRole == UnitRole.Janitor && janitorProfile != null) janitorProfile.AddXp(15f, transform.position);
                     FloatingTextManager.Spawn(targetDepot.transform.position, "Ayrıştırıldı! +10 P", new Color(0.82f, 0.96f, 0.86f));
                     if (targetDepot.contaminatedStockKg <= 0)
                     {
@@ -408,10 +503,13 @@ public class SelectableUnit : MonoBehaviour
                 {
                     isWorking = true;
                     currentTaskDuration = (unitRole == UnitRole.TechClubStudent) ? 1.8f : 4.0f;
+                    if (SchoolProgressionTree.IsNodeUnlocked("X1"))
+                        currentTaskDuration /= 1.4f;
                     workTimer += workDelta;
                     if (workTimer >= currentTaskDuration)
                     {
                         targetWorkshop.RepairStation();
+                        if (unitRole == UnitRole.Janitor && janitorProfile != null) janitorProfile.AddXp(25f, transform.position);
                         isWorking = false;
                         workTimer = 0f;
                         FloatingTextManager.Spawn(targetWorkshop.transform.position, "Tamir Edildi!", new Color(0.80f, 0.96f, 0.85f));
@@ -548,6 +646,7 @@ public class SelectableUnit : MonoBehaviour
                     {
                         if (targetBin.ExtractWasteSack(out WasteType sType, out int sAmt, out bool sContam))
                         {
+                            if (unitRole == UnitRole.Janitor && janitorProfile != null) janitorProfile.AddXp(18f, transform.position);
                             targetBin = null;
                             isGoingToEmptyBin = false;
                             isWorking = false;
@@ -575,6 +674,16 @@ public class SelectableUnit : MonoBehaviour
                     else
                     {
                         targetBin.InspectAndUpdateStatus();
+                        // Fiziksel kontrol sonrası kutunun gerçekten >= %80 dolu olduğu görüldüyse hemen boşaltmaya geç!
+                        if (!targetBin.isGeneralDumpster && (targetBin.IsFull || targetBin.ActualPercentage >= 80f)
+                            && (targetBin.emptyingWorker == null || targetBin.emptyingWorker == this))
+                        {
+                            targetBin.emptyingWorker = this;
+                            isGoingToEmptyBin = true;
+                            isWorking = false;
+                            workTimer = 0f;
+                            return;
+                        }
                     }
                     targetBin = null;
                     StartNextQueuedTask();
@@ -643,22 +752,31 @@ public class SelectableUnit : MonoBehaviour
 
         float floorY = assignedFloorIndex * FLOOR_STEP_Y;
 
-        // C) Sorumlu olduğumuz katta DOLU (veya %80+ dolmuş) kutu varsa otomatik boşaltmaya git!
+        // C) Sorumlu olduğumuz katta BİLİNEN DOLU (sensörlü veya daha önce kontrol edilmiş >=%80) kutu varsa boşaltmaya git!
+        // Sensörsüz kutulara telepatiyle bakılmaz; yakından (6m) geçerken görülür veya rutin devriyeyle kontrol edilir.
         RecyclingBin fullBinOnFloor = null;
         float bestBinDist = Mathf.Infinity;
-        foreach (RecyclingBin b in RecyclingBin.AllBins)
+        for (int i = 0; i < RecyclingBin.AllBins.Count; i++)
         {
+            RecyclingBin b = RecyclingBin.AllBins[i];
             if (b == null || b.isGeneralDumpster || b.emptyingWorker != null) continue;
             if (Mathf.Abs(b.transform.position.y - floorY) > 2.6f) continue;
 
-            if (b.IsFull || b.ActualPercentage >= 80f)
+            float d = Vector3.Distance(transform.position, b.transform.position);
+            float visualInspectRadius = SchoolProgressionTree.IsNodeUnlocked("X1") ? 12.0f : 6.0f;
+            if (d <= visualInspectRadius)
             {
-                float d = Vector3.Distance(transform.position, b.transform.position);
-                if (d < bestBinDist)
-                {
-                    bestBinDist = d;
-                    fullBinOnFloor = b;
-                }
+                b.InspectAndUpdateStatus();
+            }
+
+            bool knownNeedsEmpty = b.isReportedFull
+                || (b.hasSmartSensor && b.ActualPercentage >= 80f)
+                || b.lastReportedPercentage >= 80f;
+
+            if (knownNeedsEmpty && d < bestBinDist)
+            {
+                bestBinDist = d;
+                fullBinOnFloor = b;
             }
         }
 
@@ -675,6 +793,26 @@ public class SelectableUnit : MonoBehaviour
             bestWaste.isBeingCollected = true;
             targetWaste = bestWaste;
             SetSmartDestination(targetWaste.transform.position);
+            return;
+        }
+
+        // E) Boştaysa ve katta sensörsüz kutular varsa rutin kontrol devriyesine çık (telepatisiz gerçek denetim!)
+        patrolInspectTimer -= 0.7f;
+        if (patrolInspectTimer <= 0f)
+        {
+            patrolInspectTimer = Random.Range(6f, 10f);
+            List<RecyclingBin> blindBins = new List<RecyclingBin>();
+            for (int i = 0; i < RecyclingBin.AllBins.Count; i++)
+            {
+                RecyclingBin b = RecyclingBin.AllBins[i];
+                if (b == null || b.isGeneralDumpster || b.hasSmartSensor || b.emptyingWorker != null) continue;
+                if (Mathf.Abs(b.transform.position.y - floorY) > 2.6f) continue;
+                blindBins.Add(b);
+            }
+            if (blindBins.Count > 0)
+            {
+                CommandInteractWithBin(blindBins[Random.Range(0, blindBins.Count)]);
+            }
         }
     }
 
@@ -684,8 +822,9 @@ public class SelectableUnit : MonoBehaviour
         WasteItem best = null;
         float minDist = maxRadius;
 
-        foreach (WasteItem w in FindObjectsByType<WasteItem>())
+        for (int i = 0; i < WasteItem.AllItems.Count; i++)
         {
+            WasteItem w = WasteItem.AllItems[i];
             if (w == null || w.isPickedUp || w.isBeingCollected) continue;
             if (Mathf.Abs(w.transform.position.y - floorY) > 2.6f) continue;
             if (!RecyclingBin.HasAnyBinOfType(w.wasteType)) continue;
@@ -748,7 +887,23 @@ public class SelectableUnit : MonoBehaviour
 
         if (depositedAny)
         {
-            FloatingTextManager.Spawn(bin.transform.position, "+10 P", new Color(0.84f, 0.96f, 0.86f), 1.1f);
+            if (unitRole == UnitRole.Janitor && janitorProfile != null && !SchoolProgressionTree.IsNodeUnlocked("H3"))
+            {
+                var pSpec = SchoolTraitsAndStaff.GetTraitSpec(janitorProfile.primaryTrait);
+                if (pSpec.carelessContamChance > 0f && Random.value < pSpec.carelessContamChance)
+                {
+                    bin.isContaminated = true;
+                    FloatingTextManager.Spawn(bin.transform.position, "Dalgınlık! (Kirli)", new Color(1f, 0.80f, 0.78f), 1.4f);
+                }
+                else
+                {
+                    FloatingTextManager.Spawn(bin.transform.position, "+10 P", new Color(0.84f, 0.96f, 0.86f), 1.1f);
+                }
+            }
+            else
+            {
+                FloatingTextManager.Spawn(bin.transform.position, "+10 P", new Color(0.84f, 0.96f, 0.86f), 1.1f);
+            }
         }
 
         // Çantada hala başka türde (veya kutu dolduğu için kalan) atık varsa sıradaki uygun kutuya git!
@@ -1075,7 +1230,8 @@ public class SelectableUnit : MonoBehaviour
             isGoingToEmptyBin = false;
             SetSmartDestination(bin.transform.position);
         }
-        else if (!bin.isGeneralDumpster && bin.currentCount > 0 && (bin.emptyingWorker == null || bin.emptyingWorker == this))
+        else if (!bin.isGeneralDumpster && (bin.hasSmartSensor || bin.isReportedFull || bin.lastReportedPercentage >= 80f)
+            && bin.currentCount > 0 && (bin.emptyingWorker == null || bin.emptyingWorker == this))
         {
             bin.emptyingWorker = this;
             isGoingToEmptyBin = true;
@@ -1107,6 +1263,9 @@ public class SelectableUnit : MonoBehaviour
         }
 
         picked.PickUp(transform);
+        SchoolAudioAndJuice.Instance?.PlayWastePop();
+        SchoolAudioAndJuice.Instance?.SpawnPickupBurst(transform.position, WasteItem.GetWasteColor(picked.wasteType));
+        if (unitRole == UnitRole.Janitor && janitorProfile != null) janitorProfile.AddXp(8f, transform.position);
         // Çantada üst üste dizili gösterim
         picked.transform.localPosition = new Vector3(0f, 1.25f + carriedItems.Count * 0.28f, 0.42f);
         carriedItems.Add(picked);
@@ -1203,7 +1362,7 @@ public class SelectableUnit : MonoBehaviour
 
     void OnGUI()
     {
-        if (Camera.main == null || SchoolSkillTree.IsTreeWindowOpen) return;
+        if (Camera.main == null || GameStateManager.IsAnyFullscreenModalOpen) return;
 
         Renderer mainRend = GetComponent<Renderer>();
         if (mainRend != null && !mainRend.enabled) return;
@@ -1220,12 +1379,19 @@ public class SelectableUnit : MonoBehaviour
                 float x = screenPos.x - width / 2f;
                 float y = Screen.height - screenPos.y - height / 2f;
 
+                if (sharedBarTex == null)
+                {
+                    sharedBarTex = new Texture2D(1, 1);
+                    sharedBarTex.SetPixel(0, 0, Color.white);
+                    sharedBarTex.Apply();
+                }
+
                 GUI.color = new Color(0.1f, 0.1f, 0.1f, 0.85f);
-                GUI.DrawTexture(new Rect(x - 1, y - 1, width + 2, height + 2), barTex);
+                GUI.DrawTexture(new Rect(x - 1, y - 1, width + 2, height + 2), sharedBarTex);
 
                 float progress = Mathf.Clamp01(workTimer / currentTaskDuration);
                 GUI.color = new Color(0.2f, 0.9f, 0.3f, 1f);
-                GUI.DrawTexture(new Rect(x, y, width * progress, height), barTex);
+                GUI.DrawTexture(new Rect(x, y, width * progress, height), sharedBarTex);
                 GUI.color = Color.white;
             }
         }

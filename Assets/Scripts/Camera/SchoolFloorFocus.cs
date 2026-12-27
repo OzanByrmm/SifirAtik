@@ -1,9 +1,18 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
 public class SchoolFloorFocus : MonoBehaviour
 {
     public static SchoolFloorFocus Instance { get; private set; }
+
+    private class VisCache
+    {
+        public Renderer[] renderers;
+        public Collider[] colliders;
+        public bool hasState;
+        public bool lastVisible;
+    }
 
     [Header("Referanslar")]
     public RTSCameraController cameraController;
@@ -16,6 +25,10 @@ public class SchoolFloorFocus : MonoBehaviour
 
     // 0: Zemin (Yemekhane/Kantin), 1: 1.Kat, 2: 2.Kat, 3: 3.Kat, 4: Tüm Bina (Dış Görünüm)
     public int CurrentFloorIndex { get; private set; } = 0;
+
+    private readonly Dictionary<EntityId, VisCache> visCacheMap = new Dictionary<EntityId, VisCache>();
+    private float visibilityTickTimer = 0f;
+    private const float VIS_TICK_INTERVAL = 0.15f;
 
     void Awake()
     {
@@ -71,12 +84,72 @@ public class SchoolFloorFocus : MonoBehaviour
             StepFloorDown();
         }
 
-        // Her karede:
-        // 1. Üst katlarda kalan öğrencileri, çöpleri ve kutuları gizle (Havada uçmasınlar!)
-        UpdateEntitiesVisibilityByFloor();
+        // 1. Üst katlarda kalan entity görünürlüğünü 0.15s aralıkla ve cache'li güncelle
+        visibilityTickTimer += Time.unscaledDeltaTime;
+        if (visibilityTickTimer >= VIS_TICK_INTERVAL)
+        {
+            visibilityTickTimer = 0f;
+            UpdateEntitiesVisibilityByFloor(force: false);
+        }
 
         // 2. The Sims tarzı: Aktif katın kameraya bakan ön duvarlarını otomatik alçalt!
         UpdateSimsStyleCutawayWalls();
+    }
+
+    public bool IsYVisibleOnCurrentFloor(float y)
+    {
+        if (CurrentFloorIndex == 4) return true;
+        float maxVisibleY = (CurrentFloorIndex * floorHeightStep) + (floorHeightStep * 0.75f);
+        return y <= maxVisibleY;
+    }
+
+    // Kat uyarı seviyesi: 0 = Normal, 1 = Dikkat (Sarı), 2 = Kritik (Kırmızı)
+    public int GetFloorAlertLevel(int floorIdx)
+    {
+        if (floorIdx < 0 || floorIdx > 3) return 0;
+
+        float floorY = floorIdx * floorHeightStep;
+        int level = 0;
+
+        for (int i = 0; i < RecyclingBin.AllBins.Count; i++)
+        {
+            RecyclingBin b = RecyclingBin.AllBins[i];
+            if (b == null || b.isGeneralDumpster) continue;
+            if (Mathf.Abs(b.transform.position.y - floorY) > 2.6f) continue;
+
+            if (b.isReportedFull || (b.hasSmartSensor && b.IsFull))
+                return 2;
+
+            if ((b.hasSmartSensor && b.ActualPercentage >= 80f) || b.lastReportedPercentage >= 80f)
+                level = Mathf.Max(level, 1);
+        }
+
+        if (floorIdx == 0)
+        {
+            for (int i = 0; i < WorkshopStation.AllWorkshops.Count; i++)
+            {
+                WorkshopStation ws = WorkshopStation.AllWorkshops[i];
+                if (ws != null && ws.isUnlocked && ws.isBroken)
+                    return 2;
+            }
+        }
+
+        int wasteCount = 0;
+        for (int i = 0; i < WasteItem.AllItems.Count; i++)
+        {
+            WasteItem w = WasteItem.AllItems[i];
+            if (w == null || w.isPickedUp) continue;
+            if (Mathf.Abs(w.transform.position.y - floorY) <= 2.6f)
+            {
+                wasteCount++;
+                if (wasteCount >= 15) return 2;
+            }
+        }
+
+        if (wasteCount >= 8)
+            level = Mathf.Max(level, 1);
+
+        return level;
     }
 
     public void StepFloorUp()
@@ -121,7 +194,7 @@ public class SchoolFloorFocus : MonoBehaviour
             }
         }
 
-        UpdateEntitiesVisibilityByFloor();
+        UpdateEntitiesVisibilityByFloor(force: true);
         UpdateSimsStyleCutawayWalls();
     }
 
@@ -137,106 +210,120 @@ public class SchoolFloorFocus : MonoBehaviour
         }
     }
 
+    void ApplyCachedVisibility(Component comp, bool vis, bool affectColliders, GameObject skipRendererObj, bool force)
+    {
+        if (comp == null) return;
+        EntityId id = comp.GetEntityId();
+
+        if (!visCacheMap.TryGetValue(id, out VisCache cache))
+        {
+            cache = new VisCache
+            {
+                renderers = comp.GetComponentsInChildren<Renderer>(true),
+                colliders = affectColliders ? comp.GetComponentsInChildren<Collider>(true) : null,
+                hasState = false
+            };
+            visCacheMap[id] = cache;
+        }
+
+        if (!force && cache.hasState && cache.lastVisible == vis)
+            return;
+
+        cache.hasState = true;
+        cache.lastVisible = vis;
+
+        for (int i = 0; i < cache.renderers.Length; i++)
+        {
+            Renderer r = cache.renderers[i];
+            if (r == null) continue;
+            if (skipRendererObj != null && r.gameObject == skipRendererObj) continue;
+            r.enabled = vis;
+        }
+
+        if (affectColliders && cache.colliders != null)
+        {
+            for (int i = 0; i < cache.colliders.Length; i++)
+            {
+                Collider c = cache.colliders[i];
+                if (c != null) c.enabled = vis;
+            }
+        }
+    }
+
     // Üst katlardaki öğrencilerin, çöplerin, kutuların ve temizlik alanlarının havada asılı görünmesini engeller!
-    void UpdateEntitiesVisibilityByFloor()
+    void UpdateEntitiesVisibilityByFloor(bool force)
     {
         float maxVisibleY = (CurrentFloorIndex == 4)
             ? 999f
             : (CurrentFloorIndex * floorHeightStep) + (floorHeightStep * 0.75f);
 
         // 1. Öğrenciler (StudentNPC)
-        foreach (StudentNPC st in StudentNPC.AllStudents)
+        for (int i = 0; i < StudentNPC.AllStudents.Count; i++)
         {
+            StudentNPC st = StudentNPC.AllStudents[i];
             if (st == null) continue;
-            bool vis = st.transform.position.y <= maxVisibleY;
-            foreach (Renderer r in st.GetComponentsInChildren<Renderer>(true))
-                r.enabled = vis;
+            ApplyCachedVisibility(st, st.transform.position.y <= maxVisibleY, false, null, force);
         }
 
         // 2. Çalışanlar (SelectableUnit)
-        foreach (SelectableUnit u in SelectableUnit.AllUnits)
+        for (int i = 0; i < SelectableUnit.AllUnits.Count; i++)
         {
+            SelectableUnit u = SelectableUnit.AllUnits[i];
             if (u == null) continue;
-            bool vis = u.transform.position.y <= maxVisibleY;
-            foreach (Renderer r in u.GetComponentsInChildren<Renderer>(true))
-            {
-                if (u.selectionVisual != null && r.gameObject == u.selectionVisual) continue;
-                r.enabled = vis;
-            }
+            ApplyCachedVisibility(u, u.transform.position.y <= maxVisibleY, false, u.selectionVisual, force);
         }
 
         // 3. Geri Dönüşüm Kutuları (RecyclingBin)
-        foreach (RecyclingBin b in RecyclingBin.AllBins)
+        for (int i = 0; i < RecyclingBin.AllBins.Count; i++)
         {
+            RecyclingBin b = RecyclingBin.AllBins[i];
             if (b == null) continue;
-            bool vis = b.transform.position.y <= maxVisibleY;
-            foreach (Renderer r in b.GetComponentsInChildren<Renderer>(true))
-                r.enabled = vis;
-            foreach (Collider c in b.GetComponentsInChildren<Collider>(true))
-                c.enabled = vis;
+            ApplyCachedVisibility(b, b.transform.position.y <= maxVisibleY, true, null, force);
         }
 
-        // 4. Yerdeki Atıklar (WasteItem)
-        WasteItem[] allWaste = FindObjectsByType<WasteItem>();
-        foreach (WasteItem w in allWaste)
+        // 4. Yerdeki Atıklar (WasteItem static list - zero FindObjectsByType!)
+        for (int i = 0; i < WasteItem.AllItems.Count; i++)
         {
+            WasteItem w = WasteItem.AllItems[i];
             if (w == null) continue;
-            bool vis = w.transform.position.y <= maxVisibleY;
-            foreach (Renderer r in w.GetComponentsInChildren<Renderer>(true))
-                r.enabled = vis;
-            if (!w.isPickedUp)
-            {
-                foreach (Collider c in w.GetComponentsInChildren<Collider>(true))
-                    c.enabled = vis;
-            }
+            w.SetFloorVisible(w.transform.position.y <= maxVisibleY, force);
         }
 
         // 5. Kat Atık Şutları ve Aktif Temizlik Alanları
-        foreach (WasteChute ch in WasteChute.AllChutes)
+        for (int i = 0; i < WasteChute.AllChutes.Count; i++)
         {
+            WasteChute ch = WasteChute.AllChutes[i];
             if (ch == null) continue;
-            bool vis = ch.transform.position.y <= maxVisibleY;
-            foreach (Renderer r in ch.GetComponentsInChildren<Renderer>(true))
-                r.enabled = vis;
-            foreach (Collider c in ch.GetComponentsInChildren<Collider>(true))
-                c.enabled = vis;
+            ApplyCachedVisibility(ch, ch.transform.position.y <= maxVisibleY, true, null, force);
         }
 
-        foreach (ActiveCleaningArea area in ActiveCleaningArea.AllAreas)
+        for (int i = 0; i < ActiveCleaningArea.AllAreas.Count; i++)
         {
+            ActiveCleaningArea area = ActiveCleaningArea.AllAreas[i];
             if (area == null) continue;
-            bool vis = area.transform.position.y <= maxVisibleY;
-            foreach (Renderer r in area.GetComponentsInChildren<Renderer>(true))
-                r.enabled = vis;
+            ApplyCachedVisibility(area, area.transform.position.y <= maxVisibleY, false, null, force);
         }
 
         // 6. FRC 7444 Temizlik Robotları, Su Sebilleri ve Akıllı Eko-Otomatlar
-        foreach (CleanBotAgent bot in CleanBotAgent.AllBots)
+        for (int i = 0; i < CleanBotAgent.AllBots.Count; i++)
         {
+            CleanBotAgent bot = CleanBotAgent.AllBots[i];
             if (bot == null) continue;
-            bool vis = bot.transform.position.y <= maxVisibleY;
-            foreach (Renderer r in bot.GetComponentsInChildren<Renderer>(true))
-                r.enabled = vis;
+            ApplyCachedVisibility(bot, bot.transform.position.y <= maxVisibleY, false, null, force);
         }
 
-        foreach (WaterDispenserDevice disp in WaterDispenserDevice.AllDispensers)
+        for (int i = 0; i < WaterDispenserDevice.AllDispensers.Count; i++)
         {
+            WaterDispenserDevice disp = WaterDispenserDevice.AllDispensers[i];
             if (disp == null) continue;
-            bool vis = disp.transform.position.y <= maxVisibleY;
-            foreach (Renderer r in disp.GetComponentsInChildren<Renderer>(true))
-                r.enabled = vis;
-            foreach (Collider c in disp.GetComponentsInChildren<Collider>(true))
-                c.enabled = vis;
+            ApplyCachedVisibility(disp, disp.transform.position.y <= maxVisibleY, true, null, force);
         }
 
-        foreach (SmartEcoVendingDevice vend in SmartEcoVendingDevice.AllVendings)
+        for (int i = 0; i < SmartEcoVendingDevice.AllVendings.Count; i++)
         {
+            SmartEcoVendingDevice vend = SmartEcoVendingDevice.AllVendings[i];
             if (vend == null) continue;
-            bool vis = vend.transform.position.y <= maxVisibleY;
-            foreach (Renderer r in vend.GetComponentsInChildren<Renderer>(true))
-                r.enabled = vis;
-            foreach (Collider c in vend.GetComponentsInChildren<Collider>(true))
-                c.enabled = vis;
+            ApplyCachedVisibility(vend, vend.transform.position.y <= maxVisibleY, true, null, force);
         }
     }
 

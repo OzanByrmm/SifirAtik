@@ -9,6 +9,14 @@ public class RecyclingBin : MonoBehaviour
 
     public static RecyclingBin SelectedBinForInspection = null;
 
+    public static void ResetStaticState()
+    {
+        AllBins.Clear();
+        TotalRecyclingScore = 0;
+        SchoolBudget = 300;
+        SelectedBinForInspection = null;
+    }
+
     [Header("Kutu Ayarları")]
     public bool isGeneralDumpster = false;
     public WasteType acceptedType = WasteType.Plastic;
@@ -28,6 +36,9 @@ public class RecyclingBin : MonoBehaviour
 
     [HideInInspector]
     public SelectableUnit emptyingWorker = null;
+
+    private ParticleSystem stinkParticles;
+    private float stinkCheckTimer = 0f;
 
     // Altyapı ağacından Büyük Kapasiteli Kutular açıldıysa kapasite +4 artar (5 -> 9)
     public int EffectiveMaxCapacity
@@ -64,6 +75,55 @@ public class RecyclingBin : MonoBehaviour
         AllBins.Remove(this);
         if (SelectedBinForInspection == this)
             SelectedBinForInspection = null;
+    }
+
+    void Update()
+    {
+        if (isGeneralDumpster) return;
+        stinkCheckTimer -= Time.deltaTime;
+        if (stinkCheckTimer > 0f) return;
+        stinkCheckTimer = 0.55f;
+
+        bool shouldEmit = (IsFull || isContaminated) && (SchoolFloorFocus.Instance == null || SchoolFloorFocus.Instance.IsYVisibleOnCurrentFloor(transform.position.y));
+        if (shouldEmit)
+        {
+            EnsureStinkParticles();
+            if (stinkParticles != null && !stinkParticles.isPlaying)
+                stinkParticles.Play();
+        }
+        else if (stinkParticles != null && stinkParticles.isPlaying)
+        {
+            stinkParticles.Stop();
+        }
+    }
+
+    void EnsureStinkParticles()
+    {
+        if (stinkParticles != null) return;
+        GameObject obj = new GameObject("StinkWisps");
+        obj.transform.SetParent(transform, false);
+        obj.transform.localPosition = new Vector3(0f, 0.7f, 0f);
+        obj.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+
+        stinkParticles = obj.AddComponent<ParticleSystem>();
+        var main = stinkParticles.main;
+        main.playOnAwake = false;
+        main.loop = true;
+        main.startLifetime = 1.6f;
+        main.startSpeed = 0.9f;
+        main.startSize = 0.28f;
+        main.startColor = new Color(0.46f, 0.58f, 0.22f, 0.55f);
+        main.maxParticles = 12;
+
+        var emission = stinkParticles.emission;
+        emission.rateOverTime = 4f;
+
+        var shape = stinkParticles.shape;
+        shape.shapeType = ParticleSystemShapeType.Circle;
+        shape.radius = 0.35f;
+
+        var rend = obj.GetComponent<ParticleSystemRenderer>();
+        rend.material = SchoolAudioAndJuice.CreateUrpParticleMaterial(new Color(0.48f, 0.62f, 0.24f, 0.55f));
     }
 
     public void InspectAndUpdateStatus()
@@ -123,7 +183,7 @@ public class RecyclingBin : MonoBehaviour
         if (isGeneralDumpster)
         {
             TotalRecyclingScore -= 10;
-            Destroy(waste.gameObject);
+            WasteItem.Despawn(waste);
             return true;
         }
 
@@ -151,7 +211,7 @@ public class RecyclingBin : MonoBehaviour
         }
 
         InspectAndUpdateStatus();
-        Destroy(waste.gameObject);
+        WasteItem.Despawn(waste);
         return true;
     }
 
@@ -299,7 +359,7 @@ public class RecyclingBin : MonoBehaviour
 
     void OnGUI()
     {
-        if (Camera.main == null || SchoolSkillTree.IsTreeWindowOpen) return;
+        if (Camera.main == null || GameStateManager.IsAnyFullscreenModalOpen) return;
 
         // Üst kat gizliyse etiket çizme
         Renderer rend = GetComponentInChildren<Renderer>();
@@ -333,39 +393,6 @@ public class RecyclingBin : MonoBehaviour
                 Rect r = new Rect(screenPos.x - w * 0.5f, guiY - 12f, w, 22f);
                 BinPlacementManager.DrawCleanPanel(r, alertCol);
                 GUI.Label(r, badge, BinPlacementManager.GetCenterLabelStyle());
-            }
-        }
-
-        // Kutuya sol tıklayınca alt barın üstünde çıkan minimalist Cloud White inceleme şeridi
-        if (SelectedBinForInspection == this && !BinPlacementManager.IsBinDrawerOpen && !RTSUnitController.IsUnitDrawerOpen)
-        {
-            bool canAttachSensor = !hasSmartSensor && SchoolCoreSystems.Instance != null && SchoolCoreSystems.Instance.smartSensorStock > 0;
-            float boxW = canAttachSensor ? 430f : 320f;
-            float boxH = 38f;
-            float boxX = (Screen.width - boxW) * 0.5f;
-            float boxY = Screen.height - 98f;
-
-            BinPlacementManager.DrawCleanPanel(new Rect(boxX, boxY, boxW, boxH), BinPlacementManager.CloudWhite);
-
-            float shownPct = hasSmartSensor ? ActualPercentage : lastReportedPercentage;
-            string sensorTag = hasSmartSensor ? "[Sensörlü Canlı]" : "[Son Bilinen]";
-            string contamTag = (hasSmartSensor && isContaminated) ? " • KİRLİ!" : "";
-            string statusText = $"{name}  •  {sensorTag} %{shownPct:F0}{contamTag}";
-
-            if (canAttachSensor)
-            {
-                GUI.Label(new Rect(boxX + 12f, boxY + 7f, boxW - 135f, 24f), statusText, BinPlacementManager.GetBoldLabelStyle());
-                if (BinPlacementManager.DrawCleanButton(new Rect(boxX + boxW - 118f, boxY + 5f, 110f, 28f), "Sensör Tak (1)", new Color(0.78f, 0.92f, 0.99f)))
-                {
-                    if (SchoolCoreSystems.Instance.ConsumeSmartSensor())
-                    {
-                        InstallSmartSensor();
-                    }
-                }
-            }
-            else
-            {
-                GUI.Label(new Rect(boxX, boxY, boxW, boxH), statusText, BinPlacementManager.GetCenterLabelStyle());
             }
         }
     }

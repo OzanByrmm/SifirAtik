@@ -18,6 +18,11 @@ public class FloatingTextManager : MonoBehaviour
 
     private static readonly List<FloatingEntry> entries = new List<FloatingEntry>();
 
+    public static void ClearAll()
+    {
+        entries.Clear();
+    }
+
     public static void Spawn(Vector3 worldPos, string text, Color bgColor, float duration = 1.6f)
     {
         if (entries.Count > 35) entries.RemoveAt(0);
@@ -48,7 +53,7 @@ public class FloatingTextManager : MonoBehaviour
     void OnGUI()
     {
         if (Camera.main == null || entries.Count == 0) return;
-        if (SchoolSkillTree.IsTreeWindowOpen) return;
+        if (GameStateManager.IsAnyFullscreenModalOpen) return;
 
         int activeFloor = (SchoolFloorFocus.Instance != null) ? SchoolFloorFocus.Instance.CurrentFloorIndex : 4;
         float maxVisY = (activeFloor == 4) ? 999f : (activeFloor * 5.5f + 4.5f);
@@ -124,7 +129,6 @@ public class SchoolSkillTree : MonoBehaviour
 
     private readonly Dictionary<SkillId, SkillNodeDef> nodes = new Dictionary<SkillId, SkillNodeDef>();
     private readonly List<SkillNodeDef> orderedNodes = new List<SkillNodeDef>();
-    private SkillId selectedNodeId = SkillId.ErgonomicGear;
 
     // Aktif Ar-Ge Araştırması (Yetenekler anında değil, araştırma süresiyle açılır!)
     [System.NonSerialized] public SkillNodeDef activeResearch = null;
@@ -139,6 +143,15 @@ public class SchoolSkillTree : MonoBehaviour
         lineTex.SetPixel(0, 0, Color.white);
         lineTex.Apply();
         BuildTreeDefinitions();
+    }
+
+    void OnDestroy()
+    {
+        if (lineTex != null)
+        {
+            Destroy(lineTex);
+            lineTex = null;
+        }
     }
 
     void BuildTreeDefinitions()
@@ -220,16 +233,10 @@ public class SchoolSkillTree : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.K))
-        {
-            ToggleWindow();
-        }
-        if (IsTreeWindowOpen && Input.GetKeyDown(KeyCode.Escape))
-        {
-            IsTreeWindowOpen = false;
-        }
+        // K tuşu ve Esc tuşu artık ProgressionTreeCanvasUI tarafından yönetilir.
+        if (SchoolProgressionTree.Instance != null) return;
 
-        // Gerçek Zamanlı Ar-Ge Araştırma İlerlemesi (Teknik ve Çevre Kulübü öğrencileri araştırmayı hızlandırır!)
+        // Gerçek Zamanlı Ar-Ge Araştırma İlerlemesi (Yedek)
         if (activeResearch != null)
         {
             float clubBonus = 1.0f;
@@ -239,6 +246,10 @@ public class SchoolSkillTree : MonoBehaviour
                 int ecoCount = SchoolCoreSystems.Instance.CountUnitsByRole(UnitRole.EcoClubStudent);
                 clubBonus += (techCount * 0.22f) + (ecoCount * 0.12f);
             }
+            if (SchoolTraitsAndStaff.Instance != null)
+                clubBonus *= SchoolTraitsAndStaff.Instance.GetTeacherRdSpeedMultiplier();
+            if (SchoolDataHub.Instance != null && SchoolDataHub.Instance.State.budgetProfile == BudgetAllocationProfile.RoboticsFocused)
+                clubBonus *= 1.2f;
 
             activeResearchProgress += Time.deltaTime * clubBonus;
             if (activeResearchProgress >= activeResearch.researchSeconds)
@@ -250,6 +261,11 @@ public class SchoolSkillTree : MonoBehaviour
 
     public static void ToggleWindow()
     {
+        if (ProgressionTreeCanvasUI.Instance != null)
+        {
+            ProgressionTreeCanvasUI.Instance.ToggleWindow();
+            return;
+        }
         IsTreeWindowOpen = !IsTreeWindowOpen;
         if (IsTreeWindowOpen)
         {
@@ -264,6 +280,8 @@ public class SchoolSkillTree : MonoBehaviour
 
     public static bool IsUnlocked(SkillId id)
     {
+        if (SchoolProgressionTree.Instance != null)
+            return SchoolProgressionTree.Instance.IsLegacySkillUnlocked(id);
         if (Instance == null) return false;
         return Instance.nodes.TryGetValue(id, out var n) && n.unlocked;
     }
@@ -489,173 +507,6 @@ public class SchoolSkillTree : MonoBehaviour
         return bot;
     }
 
-    void OnGUI()
-    {
-        if (!IsTreeWindowOpen) return;
-
-        BinPlacementManager.EnsureCleanStyles();
-
-        float winW = 810f;
-        float winH = 500f;
-        float winX = (Screen.width - winW) * 0.5f;
-        float winY = (Screen.height - winH) * 0.5f - 12f;
-
-        GUI.color = new Color(0.08f, 0.10f, 0.14f, 0.38f);
-        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), lineTex);
-        GUI.color = Color.white;
-
-        BinPlacementManager.DrawCleanPanel(new Rect(winX, winY, winW, winH), BinPlacementManager.CloudWhite);
-
-        GUI.Label(new Rect(winX + 20f, winY + 12f, 450f, 24f),
-            "OKUL YÖNETİM YÖNLERİ & AR-GE AĞACI (Her Yolun Oynanışı Farklıdır)", BinPlacementManager.GetBoldLabelStyle());
-
-        string resInfo = $"Bütçe: {RecyclingBin.SchoolBudget} TL   •   Ar-Ge / Sıfır Atık Puanı: {RecyclingBin.TotalRecyclingScore} P";
-        GUI.Label(new Rect(winX + 465f, winY + 12f, 295f, 24f), resInfo, BinPlacementManager.GetBoldLabelStyle());
-
-        if (BinPlacementManager.DrawCleanButton(new Rect(winX + winW - 40f, winY + 10f, 28f, 26f), "✕", BinPlacementManager.SoftButtonBg))
-        {
-            IsTreeWindowOpen = false;
-        }
-
-        string[] branchTitles = {
-            "YOL 1: SANAYİ & LOJİSTİK\n(Atıktan Yüksek Ticari Gelir)",
-            "YOL 2: ROBOTİK & OTONOM\n(İnsansız Okul • Sıfır Maaş)",
-            "YOL 3: EKO-KÜLTÜR & BİLİNÇ\n(Kaynağında Azaltma & Hibe)"
-        };
-        Color[] branchHeaderCols = {
-            new Color(0.97f, 0.92f, 0.82f),
-            new Color(0.84f, 0.94f, 0.98f),
-            new Color(0.85f, 0.96f, 0.88f)
-        };
-
-        float colStartX = winX + 28f;
-        float colWidth = 236f;
-        float colGap = 23f;
-        float treeTopY = winY + 46f;
-
-        for (int b = 0; b < 3; b++)
-        {
-            float cx = colStartX + b * (colWidth + colGap);
-            Rect hr = new Rect(cx, treeTopY, colWidth, 38f);
-            BinPlacementManager.DrawCleanPanel(hr, branchHeaderCols[b]);
-            GUI.Label(hr, branchTitles[b], BinPlacementManager.GetCenterLabelStyle());
-        }
-
-        float nodeStartY = treeTopY + 52f;
-        float nodeH = 52f;
-        float nodeGapY = 18f;
-
-        // Dikey bağlantı çizgileri
-        for (int b = 0; b < 3; b++)
-        {
-            float centerX = colStartX + b * (colWidth + colGap) + colWidth * 0.5f;
-            for (int t = 0; t < 3; t++)
-            {
-                float y1 = nodeStartY + t * (nodeH + nodeGapY) + nodeH;
-                float y2 = y1 + nodeGapY;
-                SkillNodeDef childNode = GetNodeAt(b, t + 1);
-                bool activeLine = childNode != null && (childNode.unlocked || (childNode.prerequisite.HasValue && IsUnlocked(childNode.prerequisite.Value)));
-
-                GUI.color = activeLine ? new Color(0.28f, 0.72f, 0.45f, 1f) : new Color(0.78f, 0.81f, 0.86f, 1f);
-                GUI.DrawTexture(new Rect(centerX - 2f, y1, 4f, y2 - y1), lineTex);
-                GUI.color = Color.white;
-            }
-        }
-
-        // 12 Araştırma Düğümü
-        foreach (var node in orderedNodes)
-        {
-            float nx = colStartX + node.branch * (colWidth + colGap);
-            float ny = nodeStartY + node.tier * (nodeH + nodeGapY);
-            Rect nr = new Rect(nx, ny, colWidth, nodeH);
-
-            bool isResearchingThis = (activeResearch == node);
-            bool canStart = CanStartResearch(node, out string blockMsg);
-            bool isSelected = (selectedNodeId == node.id);
-
-            Color bg;
-            string subTag;
-            if (node.unlocked)
-            {
-                bg = new Color(0.75f, 0.93f, 0.80f);
-                subTag = "✓ TAMAMLANDI";
-            }
-            else if (isResearchingThis)
-            {
-                int pct = Mathf.Clamp(Mathf.RoundToInt((activeResearchProgress / node.researchSeconds) * 100f), 0, 100);
-                bg = new Color(0.99f, 0.90f, 0.68f);
-                subTag = $"Araştırılıyor... %{pct}";
-            }
-            else if (canStart)
-            {
-                bg = new Color(0.84f, 0.92f, 0.99f);
-                subTag = $"{node.costTL} TL • {node.costGP} P ({node.researchSeconds:F0}sn)";
-            }
-            else
-            {
-                bg = new Color(0.91f, 0.92f, 0.94f);
-                subTag = $"{node.costTL} TL • {node.costGP} P";
-            }
-
-            if (isSelected)
-            {
-                GUI.color = new Color(0.25f, 0.55f, 0.92f, 1f);
-                GUI.DrawTexture(new Rect(nr.x - 2f, nr.y - 2f, nr.width + 4f, nr.height + 4f), lineTex);
-                GUI.color = Color.white;
-            }
-
-            if (BinPlacementManager.DrawCleanButton(nr, $"{node.title}\n{subTag}", bg))
-            {
-                if (selectedNodeId == node.id && canStart)
-                {
-                    TryStartResearch(node);
-                }
-                else
-                {
-                    selectedNodeId = node.id;
-                }
-            }
-        }
-
-        // Alt Detay, Ön Koşul ve Araştırma Başlatma Paneli
-        if (nodes.TryGetValue(selectedNodeId, out SkillNodeDef sel))
-        {
-            Rect detailRect = new Rect(winX + 24f, winY + winH - 96f, winW - 48f, 82f);
-            BinPlacementManager.DrawCleanPanel(detailRect, new Color(0.94f, 0.96f, 0.98f, 1f));
-
-            GUI.Label(new Rect(detailRect.x + 14f, detailRect.y + 6f, detailRect.width - 220f, 22f),
-                $"{sel.title}  |  {sel.costTL} TL + {sel.costGP} P  |  Ar-Ge Süresi: {sel.researchSeconds:F0} sn", BinPlacementManager.GetBoldLabelStyle());
-
-            GUI.Label(new Rect(detailRect.x + 14f, detailRect.y + 28f, detailRect.width - 220f, 24f),
-                sel.description, BinPlacementManager.GetBoldLabelStyle());
-
-            GUI.Label(new Rect(detailRect.x + 14f, detailRect.y + 54f, detailRect.width - 220f, 20f),
-                $"Gereksinim: {sel.requirementHint}  (Kulüp öğrencileri Ar-Ge hızını artırır)", BinPlacementManager.GetSmallCenterStyle());
-
-            Rect actionRect = new Rect(detailRect.x + detailRect.width - 196f, detailRect.y + 22f, 182f, 38f);
-            if (sel.unlocked)
-            {
-                BinPlacementManager.DrawCleanButton(actionRect, "✓ Aktif Doktrin", new Color(0.75f, 0.93f, 0.80f));
-            }
-            else if (activeResearch == sel)
-            {
-                int pct = Mathf.Clamp(Mathf.RoundToInt((activeResearchProgress / sel.researchSeconds) * 100f), 0, 100);
-                BinPlacementManager.DrawCleanButton(actionRect, $"Ar-Ge Sürüyor (%{pct})", new Color(0.99f, 0.90f, 0.68f));
-            }
-            else if (CanStartResearch(sel, out string reason))
-            {
-                if (BinPlacementManager.DrawCleanButton(actionRect, "AR-GE BAŞLAT!", new Color(0.65f, 0.90f, 0.72f)))
-                {
-                    TryStartResearch(sel);
-                }
-            }
-            else
-            {
-                BinPlacementManager.DrawCleanButton(actionRect, reason, new Color(0.88f, 0.89f, 0.91f));
-            }
-        }
-    }
-
     SkillNodeDef GetNodeAt(int branch, int tier)
     {
         foreach (var n in orderedNodes)
@@ -674,10 +525,29 @@ public class CleanBotAgent : MonoBehaviour
     public static List<CleanBotAgent> AllBots = new List<CleanBotAgent>();
     public int assignedFloor = 0;
 
+    [Header("Gerçekçi Robot Lojistiği")]
+    public int maxHopperCapacity = 5;
+    public float maxBattery = 100f;
+    public float currentBattery = 100f;
+
+    private const float FLOOR_STEP_Y = 5.5f;
+    private readonly int[] hopperCounts = new int[4];
+    public int HopperTotal => hopperCounts[0] + hopperCounts[1] + hopperCounts[2] + hopperCounts[3];
+
     private NavMeshAgent agent;
     private WasteItem targetWaste;
     private RecyclingBin targetFullBin;
+    private WasteChute targetChute;
+    private WasteStorageDepot targetDepot;
+    private bool isDeliveringToUnload = false;
+    private bool isRecharging = false;
+
+    private bool isUsingStairPortal = false;
+    private int stairTargetFloor = 0;
+    private Vector3 finalBotDest;
     private float patrolTimer = 0f;
+
+    public int CurrentFloor => Mathf.Clamp(Mathf.RoundToInt(transform.position.y / FLOOR_STEP_Y), 0, 3);
 
     void Awake()
     {
@@ -699,7 +569,13 @@ public class CleanBotAgent : MonoBehaviour
         assignedFloor = Mathf.Clamp(floorIdx, 0, 3);
         targetWaste = null;
         targetFullBin = null;
-        float y = assignedFloor * 5.5f + 0.35f;
+        isDeliveringToUnload = false;
+        isRecharging = false;
+        isUsingStairPortal = false;
+        targetChute = null;
+        targetDepot = null;
+
+        float y = assignedFloor * FLOOR_STEP_Y + 0.35f;
         Vector3 warpPos = new Vector3(Random.Range(-8f, 8f), y, -3f);
         if (agent != null && agent.isOnNavMesh)
             agent.Warp(warpPos);
@@ -712,14 +588,202 @@ public class CleanBotAgent : MonoBehaviour
         AssignToFloor((assignedFloor + 1) % 4);
     }
 
+    void SetBotDestination(Vector3 worldDest)
+    {
+        if (agent == null || !agent.isOnNavMesh) return;
+
+        finalBotDest = worldDest;
+        int curFloor = CurrentFloor;
+        int dstFloor = Mathf.Clamp(Mathf.RoundToInt(worldDest.y / FLOOR_STEP_Y), 0, 3);
+
+        if (curFloor != dstFloor)
+        {
+            isUsingStairPortal = true;
+            stairTargetFloor = dstFloor;
+            float portalX = (curFloor == 0 && transform.position.z < -16f) ? 8f : 18f;
+            float portalZ = (curFloor == 0 && transform.position.z < -16f) ? -14f : -7.5f;
+            agent.SetDestination(new Vector3(portalX, curFloor * FLOOR_STEP_Y + 0.35f, portalZ));
+        }
+        else
+        {
+            isUsingStairPortal = false;
+            agent.SetDestination(worldDest);
+        }
+    }
+
+    bool UpdateBotStairPortal()
+    {
+        if (!isUsingStairPortal || agent == null || !agent.isOnNavMesh) return false;
+
+        int curFloor = CurrentFloor;
+        float portalX = (curFloor == 0 && transform.position.z < -16f) ? 8f : 18f;
+        float portalZ = (curFloor == 0 && transform.position.z < -16f) ? -14f : -7.5f;
+        float planarDist = Vector2.Distance(
+            new Vector2(transform.position.x, transform.position.z),
+            new Vector2(portalX, portalZ));
+
+        if (planarDist <= 3.8f)
+        {
+            Vector3 exitPos = new Vector3(
+                Mathf.Clamp(finalBotDest.x, -16f, 18f),
+                stairTargetFloor * FLOOR_STEP_Y + 0.35f,
+                -6.5f);
+            agent.Warp(exitPos);
+            isUsingStairPortal = false;
+            agent.SetDestination(finalBotDest);
+        }
+        return true;
+    }
+
+    void BeginUnloadTrip()
+    {
+        isDeliveringToUnload = true;
+        targetWaste = null;
+        targetFullBin = null;
+
+        WasteChute floorChute = WasteChute.FindChuteOnFloor(transform.position);
+        if (floorChute != null)
+        {
+            targetChute = floorChute;
+            targetDepot = null;
+            SetBotDestination(floorChute.transform.position);
+        }
+        else if (WasteStorageDepot.Instance != null)
+        {
+            targetChute = null;
+            targetDepot = WasteStorageDepot.Instance;
+            SetBotDestination(targetDepot.transform.position);
+        }
+        else
+        {
+            FlushHopperToDepot(null);
+            isDeliveringToUnload = false;
+        }
+    }
+
+    void BeginRechargeTrip()
+    {
+        isRecharging = true;
+        isDeliveringToUnload = false;
+        targetWaste = null;
+        targetFullBin = null;
+        targetChute = null;
+        targetDepot = WasteStorageDepot.Instance;
+
+        if (targetDepot != null)
+        {
+            SetBotDestination(targetDepot.transform.position);
+        }
+        else
+        {
+            currentBattery = maxBattery;
+            isRecharging = false;
+        }
+    }
+
+    void FlushHopperToDepot(WasteChute viaChute)
+    {
+        int totalDelivered = HopperTotal;
+        for (int i = 0; i < 4; i++)
+        {
+            int amt = hopperCounts[i];
+            if (amt <= 0) continue;
+            hopperCounts[i] = 0;
+
+            if (viaChute != null)
+                viaChute.DropSackIntoChute((WasteType)i, amt, false);
+            else if (WasteStorageDepot.Instance != null)
+                WasteStorageDepot.Instance.DeliverSack((WasteType)i, amt, false);
+            else
+                RecyclingBin.TotalRecyclingScore += amt * 5;
+        }
+
+        if (totalDelivered > 0)
+        {
+            FloatingTextManager.Spawn(transform.position, $"+{totalDelivered} Kg (Bot Teslim)", new Color(0.78f, 0.96f, 0.98f), 1.3f);
+        }
+    }
+
     void Update()
     {
         if (agent == null || !agent.isOnNavMesh) return;
 
         bool isSwarmMax = SchoolSkillTree.IsUnlocked(SkillId.SwarmAutomation);
-        agent.speed = isSwarmMax ? 17f : 9.5f;
+        agent.speed = isSwarmMax ? 15f : 9.0f;
 
-        // Kademe 4 'Tam İnsansız Sürü Kampüsü' açıksa Robotlar dolu kutuları da otomatik vakumlayıp depoya boşaltır!
+        if (UpdateBotStairPortal())
+            return;
+
+        // 1. Şarj İstasyonu (Depo) Süreci
+        if (isRecharging)
+        {
+            if (targetDepot == null)
+            {
+                isRecharging = false;
+                return;
+            }
+
+            if (Vector3.Distance(transform.position, targetDepot.transform.position) <= 2.8f)
+            {
+                agent.ResetPath();
+                if (HopperTotal > 0)
+                    FlushHopperToDepot(null);
+
+                currentBattery = Mathf.Min(maxBattery, currentBattery + Time.deltaTime * 20f);
+                if (currentBattery >= 98f)
+                {
+                    isRecharging = false;
+                    targetDepot = null;
+                    SetBotDestination(new Vector3(Random.Range(-8f, 8f), assignedFloor * FLOOR_STEP_Y + 0.35f, -3f));
+                }
+            }
+            return;
+        }
+
+        // Aktif çalışma sırasında batarya tüketimi
+        currentBattery = Mathf.Max(0f, currentBattery - Time.deltaTime * 2.0f);
+        if (currentBattery <= 18f)
+        {
+            BeginRechargeTrip();
+            return;
+        }
+
+        // 2. Hazne Boşaltma Yolculuğu (Şut veya Depo)
+        if (isDeliveringToUnload)
+        {
+            if (targetChute != null)
+            {
+                if (Vector3.Distance(transform.position, targetChute.transform.position) <= 2.3f)
+                {
+                    FlushHopperToDepot(targetChute);
+                    targetChute = null;
+                    isDeliveringToUnload = false;
+                }
+            }
+            else if (targetDepot != null)
+            {
+                if (Vector3.Distance(transform.position, targetDepot.transform.position) <= 2.8f)
+                {
+                    FlushHopperToDepot(null);
+                    targetDepot = null;
+                    isDeliveringToUnload = false;
+                }
+            }
+            else
+            {
+                isDeliveringToUnload = false;
+            }
+            return;
+        }
+
+        // 3. Görev bitiminde kendi vardiya katına geri dön
+        if (CurrentFloor != assignedFloor)
+        {
+            SetBotDestination(new Vector3(Random.Range(-8f, 8f), assignedFloor * FLOOR_STEP_Y + 0.35f, -3f));
+            return;
+        }
+
+        // 4. Kademe 4 'Tam İnsansız Sürü Kampüsü': Bildirilmiş/sensörlü dolu kutuyu hazneye alıp depoya/şuta taşı!
         if (isSwarmMax && targetFullBin != null)
         {
             if (targetFullBin.currentCount <= 0)
@@ -728,13 +792,13 @@ public class CleanBotAgent : MonoBehaviour
                 return;
             }
 
-            if (Vector3.Distance(transform.position, targetFullBin.transform.position) <= 2.0f)
+            if (Vector3.Distance(transform.position, targetFullBin.transform.position) <= 2.2f)
             {
                 if (targetFullBin.ExtractWasteSack(out WasteType st, out int amt, out bool contam))
                 {
-                    if (WasteStorageDepot.Instance != null)
-                        WasteStorageDepot.Instance.DeliverSack(st, amt, false); // Optik sensörle temiz aktarır!
-                    FloatingTextManager.Spawn(targetFullBin.transform.position, $"+{amt} Kg (Sürü Bot)", new Color(0.78f, 0.96f, 0.98f), 1.2f);
+                    hopperCounts[(int)st] += amt;
+                    FloatingTextManager.Spawn(targetFullBin.transform.position, $"+{amt} Kg Yüklendi (Bot)", new Color(0.78f, 0.96f, 0.98f), 1.2f);
+                    BeginUnloadTrip();
                 }
                 targetFullBin = null;
             }
@@ -752,8 +816,12 @@ public class CleanBotAgent : MonoBehaviour
             float dist = Vector3.Distance(transform.position, targetWaste.transform.position);
             if (dist <= 1.6f)
             {
-                VacuumWasteInstantly(targetWaste);
+                VacuumWasteIntoHopper(targetWaste);
                 targetWaste = null;
+                if (HopperTotal >= maxHopperCapacity)
+                {
+                    BeginUnloadTrip();
+                }
             }
             return;
         }
@@ -763,7 +831,7 @@ public class CleanBotAgent : MonoBehaviour
             targetFullBin = FindFullBinOnAssignedFloor();
             if (targetFullBin != null)
             {
-                agent.SetDestination(targetFullBin.transform.position);
+                SetBotDestination(targetFullBin.transform.position);
                 return;
             }
         }
@@ -772,7 +840,7 @@ public class CleanBotAgent : MonoBehaviour
         if (targetWaste != null)
         {
             targetWaste.isBeingCollected = true;
-            agent.SetDestination(targetWaste.transform.position);
+            SetBotDestination(targetWaste.transform.position);
         }
         else
         {
@@ -780,33 +848,36 @@ public class CleanBotAgent : MonoBehaviour
             if (patrolTimer <= 0f)
             {
                 patrolTimer = Random.Range(3f, 6f);
-                float y = assignedFloor * 5.5f + 0.35f;
+                float y = assignedFloor * FLOOR_STEP_Y + 0.35f;
                 Vector3 patrolPos = new Vector3(Random.Range(-18f, 16f), y, Random.Range(-8f, 8f));
-                agent.SetDestination(patrolPos);
+                SetBotDestination(patrolPos);
             }
         }
     }
 
     RecyclingBin FindFullBinOnAssignedFloor()
     {
-        float floorY = assignedFloor * 5.5f;
-        foreach (RecyclingBin b in RecyclingBin.AllBins)
+        float floorY = assignedFloor * FLOOR_STEP_Y;
+        for (int i = 0; i < RecyclingBin.AllBins.Count; i++)
         {
+            RecyclingBin b = RecyclingBin.AllBins[i];
             if (b == null || b.isGeneralDumpster) continue;
             if (Mathf.Abs(b.transform.position.y - floorY) > 2.6f) continue;
-            if (b.ActualPercentage >= 80f) return b;
+            if (!b.isReportedFull && !(b.hasSmartSensor && b.ActualPercentage >= 80f)) continue;
+            return b;
         }
         return null;
     }
 
     WasteItem FindNearestWasteOnAssignedFloor()
     {
-        float floorY = assignedFloor * 5.5f;
+        float floorY = assignedFloor * FLOOR_STEP_Y;
         WasteItem best = null;
         float minDist = Mathf.Infinity;
 
-        foreach (WasteItem w in FindObjectsByType<WasteItem>())
+        for (int i = 0; i < WasteItem.AllItems.Count; i++)
         {
+            WasteItem w = WasteItem.AllItems[i];
             if (w == null || w.isPickedUp || w.isBeingCollected) continue;
             if (Mathf.Abs(w.transform.position.y - floorY) > 2.6f) continue;
 
@@ -820,23 +891,17 @@ public class CleanBotAgent : MonoBehaviour
         return best;
     }
 
-    void VacuumWasteInstantly(WasteItem w)
+    void VacuumWasteIntoHopper(WasteItem w)
     {
         if (w == null) return;
         WasteType t = w.wasteType;
         Vector3 fxPos = w.transform.position;
 
-        if (WasteStorageDepot.Instance != null)
-        {
-            WasteStorageDepot.Instance.DeliverSack(t, 1, false);
-        }
-        else
-        {
-            RecyclingBin.TotalRecyclingScore += 8;
-        }
-
-        FloatingTextManager.Spawn(fxPos, $"+1 {WasteItem.GetTurkishName(t)} (Bot)", new Color(0.78f, 0.96f, 0.98f), 1.2f);
-        Destroy(w.gameObject);
+        hopperCounts[(int)t]++;
+        SchoolAudioAndJuice.Instance?.PlayWastePop();
+        SchoolAudioAndJuice.Instance?.SpawnPickupBurst(fxPos, WasteItem.GetWasteColor(t));
+        WasteItem.Despawn(w);
+        FloatingTextManager.Spawn(fxPos, $"+1 {WasteItem.GetTurkishName(t)} (Hazne {HopperTotal}/{maxHopperCapacity})", new Color(0.78f, 0.96f, 0.98f), 1.2f);
     }
 }
 
@@ -869,7 +934,7 @@ public class WaterDispenserDevice : MonoBehaviour
 
     void OnGUI()
     {
-        if (Camera.main == null || SchoolSkillTree.IsTreeWindowOpen) return;
+        if (Camera.main == null || GameStateManager.IsAnyFullscreenModalOpen) return;
         Renderer r = GetComponentInChildren<Renderer>();
         if (r != null && !r.enabled) return;
 
@@ -919,21 +984,17 @@ public class SmartEcoVendingDevice : MonoBehaviour
 
     public void DepositBottleForInstantReward(WasteType bottleType)
     {
-        int money = SchoolSkillTree.IsUnlocked(SkillId.IndustrialContract) ? 18 : 12;
+        int money = SchoolSkillTree.IsUnlocked(SkillId.IndustrialContract) ? 12 : 8;
         RecyclingBin.SchoolBudget += money;
-        RecyclingBin.TotalRecyclingScore += 8;
+        RecyclingBin.TotalRecyclingScore += 6;
+        SchoolAudioAndJuice.Instance?.PlayCashRegister();
 
-        if (WasteStorageDepot.Instance != null)
-        {
-            WasteStorageDepot.Instance.cleanStockKg[(int)bottleType] += 1;
-        }
-
-        FloatingTextManager.Spawn(transform.position, $"+{money} TL • +8 P", new Color(0.76f, 0.96f, 0.80f), 1.5f);
+        FloatingTextManager.Spawn(transform.position, $"+{money} TL • +6 P", new Color(0.76f, 0.96f, 0.80f), 1.5f);
     }
 
     void OnGUI()
     {
-        if (Camera.main == null || SchoolSkillTree.IsTreeWindowOpen) return;
+        if (Camera.main == null || GameStateManager.IsAnyFullscreenModalOpen) return;
         Renderer r = GetComponentInChildren<Renderer>();
         if (r != null && !r.enabled) return;
 

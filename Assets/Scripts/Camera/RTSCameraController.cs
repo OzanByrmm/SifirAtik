@@ -22,10 +22,20 @@ public class RTSCameraController : MonoBehaviour
     public float minZoomDistance = 6f;
     public float maxZoomDistance = 35f;
 
+    [Header("Ana Menü Sinematik Kamera")]
+    public bool isMenuOrbitMode = false;
+
     private Vector3 targetPosition;
     private float targetYRotation;
     private float currentZoomDistance;
     private Vector3 cameraLocalDirection;
+
+    private bool wasMenuOrbitMode = false;
+    private float orbitAngle = 32f;
+    private Vector3 savedRigPos;
+    private Quaternion savedRigRot;
+    private Vector3 savedCamLocalPos;
+    private Quaternion savedCamLocalRot;
 
     // SchoolFloorFocus'un hedef zoom mesafesini okuyabilmesi için:
     public float TargetZoomDistance => currentZoomDistance;
@@ -42,10 +52,68 @@ public class RTSCameraController : MonoBehaviour
 
         cameraLocalDirection = cameraTransform.localPosition.normalized;
         currentZoomDistance = cameraTransform.localPosition.magnitude;
+
+        savedRigPos = transform.position;
+        savedRigRot = transform.rotation;
+        savedCamLocalPos = cameraTransform.localPosition;
+        savedCamLocalRot = cameraTransform.localRotation;
     }
 
     void Update()
     {
+        if (cameraTransform == null && Camera.main != null)
+            cameraTransform = Camera.main.transform;
+
+        if (isMenuOrbitMode)
+        {
+            if (!wasMenuOrbitMode)
+            {
+                wasMenuOrbitMode = true;
+                savedRigPos = transform.position;
+                savedRigRot = transform.rotation;
+                if (cameraTransform != null)
+                {
+                    savedCamLocalPos = cameraTransform.localPosition;
+                    savedCamLocalRot = cameraTransform.localRotation;
+                }
+            }
+
+            orbitAngle += Time.unscaledDeltaTime * 7f;
+            float rad = orbitAngle * Mathf.Deg2Rad;
+            Vector3 pivot = new Vector3(0f, 6f, -4f);
+            float dist = 56f;
+            float height = 22f;
+
+            Vector3 camPos = new Vector3(
+                pivot.x + Mathf.Sin(rad) * dist,
+                pivot.y + height,
+                pivot.z - Mathf.Cos(rad) * dist);
+
+            transform.position = Vector3.Lerp(transform.position, pivot, Time.unscaledDeltaTime * 6f);
+            if (cameraTransform != null)
+            {
+                cameraTransform.position = camPos;
+                cameraTransform.LookAt(pivot);
+            }
+            return;
+        }
+
+        if (wasMenuOrbitMode)
+        {
+            wasMenuOrbitMode = false;
+            transform.position = savedRigPos;
+            transform.rotation = savedRigRot;
+            targetPosition = savedRigPos;
+            targetYRotation = savedRigRot.eulerAngles.y;
+            if (cameraTransform != null)
+            {
+                cameraTransform.localPosition = savedCamLocalPos;
+                cameraTransform.localRotation = savedCamLocalRot;
+                cameraLocalDirection = savedCamLocalPos.normalized;
+                currentZoomDistance = savedCamLocalPos.magnitude;
+            }
+        }
+
         HandleMovement();
         HandleRotation();
         HandleZoom();
