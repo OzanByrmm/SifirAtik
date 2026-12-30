@@ -18,19 +18,20 @@ namespace SifirAtik
         /// <summary>Olayın gelebileceği saat aralığı (dakika). Sıra yukarıdaki numaralarla aynı.</summary>
         static readonly (int from, int to)[] EvTime = { (690, 710), (575, 590), (505, 515), (800, 830), (765, 785), (805, 825), (620, 635), (900, 930), (655, 675), (530, 550), (510, 520), (675, 700), (840, 860), (485, 485), (720, 740), (480, 480),
             (505, 530), (610, 640), (660, 690), (560, 600), (730, 760), (815, 840), (850, 880), (780, 800), (640, 670), (525, 560), (495, 510), (545, 570), (735, 765),
-            (500, 1000), (500, 520), (500, 1000), (500, 1000), (500, 1000) }; // hava olayları: Game.Weather.cs
+            (500, 1000), (500, 520), (500, 1000), (500, 1000), (500, 1000), (500, 1000), (500, 1000), (500, 1000),
+            (560, 600), (640, 680), (700, 730), (520, 540), (800, 830), (505, 520), (505, 520), (660, 690) }; // hava olayları: Game.Weather.cs
         [NonSerialized] public int evId = -1, indoor; [NonSerialized] public float evMinute; bool forced;
         public readonly List<Effect> effects = new(); readonly List<Later> later = new(); readonly List<int> recent = new();
         public event Action<SchoolEvent> OnEvent;
         float Mul(Func<Effect, float> f) { float m = 1; foreach (var e in effects) m *= f(e); return m; }
-        public float WasteRate => wasteMul * Mul(e => e.waste);
+        public float WasteRate => wasteOff ? 0 : wasteMul * Mul(e => e.waste) * PolicyWaste * Pace.Waste(YearDay);
         /// <summary>Olay çöpü çarpanını tam sayıya çevirir: 1,5 ise bazen 1 bazen 2.</summary>
         public int WasteCount(float n) { n *= WasteRate; return Mathf.FloorToInt(n) + (Random.value < n % 1 ? 1 : 0); }
 
         void Schedule(int id) { evId = id; evMinute = Random.Range(EvTime[id].from, EvTime[id].to); }
         bool Fits(int id) => id switch
         {
-            EvHasta => collectors.FindAll(c => !c.robot && !c.temp).Count >= 2, EvHurdaci => stock[1] + stock[3] >= 20, EvVeli => litter.Count >= 40, EvSponsor => robotsBuilt > 0 || Has(Tech.Robot), EvVeliDonus or EvSinav or EvLig or EvYarisma or EvYeniYil or EvYagmur or >= EvFirtina => false,
+            EvHasta => collectors.FindAll(c => !c.robot && !c.temp).Count >= 2, EvHurdaci => stock[1] + stock[3] >= 20, EvVeli => litter.Count >= 40, EvSponsor => robotsBuilt > 0 || Has(Tech.Robot), EvVeliDonus or EvSinav or EvLig or EvYarisma or EvYeniYil or EvYagmur or >= EvFirtina and < EvTedarik or >= EvVeliGunu => false, EvTedarik => !effects.Exists(x => x.name.StartsWith("Kantin")), EvBagis => itibar >= 45, EvDenetim => day > 5,
             EvBardak => !effects.Exists(e => e.name.Contains("bardak") || e.name.Contains("Matara")),
             EvKesinti => Robots > 0 || Array.Exists(teams, t => t.Busy), EvAli => Uncle, EvTel => MixedTotal >= 10, _ => true
         };
@@ -45,8 +46,8 @@ namespace SifirAtik
             effects.RemoveAll(e => e.last < day); indoor = 0; forced = false; WeatherMorning();
             foreach (var c in collectors.FindAll(c => c.temp)) { c.DropInto(this); Fire(c); }
             foreach (var c in collectors) if (c.away) c.Return();
-            int due = later.FindIndex(x => x.day <= day); if (Special is { ev: >= 0 } s) { Schedule(s.ev); forced = true; } else if (due >= 0) { Schedule(later[due].id); forced = true; later.RemoveAt(due); }
-            else if (day == 2) Schedule(EvIndirim); else if (Random.value < .8f) DrawEvent(); else evId = -1;
+            int due = later.FindIndex(x => x.day <= day); if (Holiday) evId = -1; else if (Special is { eventId: >= 0 } s && s.day == YearDay && !Decided(s.eventId)) { Schedule(s.eventId); forced = true; } else if (due >= 0) { Schedule(later[due].id); forced = true; later.RemoveAt(due); }
+            else if (day == 2) Schedule(EvIndirim); else if (Random.value < .5f) DrawEvent(); else evId = -1;
         }
         void TickEvent()
         {
@@ -58,13 +59,13 @@ namespace SifirAtik
         }
         public void FireEvent(int id)
         {
-            if (id < EvLig || id > EvYeniYil) { recent.Remove(id); recent.Add(id); } if (recent.Count > 12) recent.RemoveAt(0);
+            if (id < EvLig || id > EvYeniYil) { recent.Remove(id); recent.Add(id); } if (recent.Count > 18) recent.RemoveAt(0);
             var e = MakeEvent(id); forced = false; blocked = true; Sfx.Play(true); OnEvent?.Invoke(e);
         }
         /// <summary>Seçimi uygular, sonucu anlatan yazıyı döndürür. Para yetmezse null.</summary>
         public string Choose(EventOption o) { if (!o.can || o.cost > 0 && !Pay(o.cost, "Olaylar")) return null; var s = o.run(); version++; return s; }
 
-        void AddEffect(string name, int days, float waste = 1, float price = 1, float work = 1) => effects.Add(new Effect { name = name, last = day + days - 1, waste = waste, price = price, work = work });
+        public void AddEffect(string name, int days, float waste = 1, float price = 1, float work = 1) => effects.Add(new Effect { name = name, last = day + days - 1, waste = waste, price = price, work = work });
         void Teach(float k, float h) { foreach (var s in students) s.Learn(k, h); }
         int PickUp(int n) { n = Mathf.Min(n, litter.Count); for (int i = 0; i < n; i++) RemoveLitter(litter[^1]); return n; }
         void Rain(int mode) => indoor = mode;
@@ -175,6 +176,7 @@ namespace SifirAtik
                     Who(1, "Selma Hoca", "Müdür yardımcısı", $"{Year}. öğretim yılı başladı", "\"12'leri uğurladık, herkes bir üst sınıfa geçti. Yeni gelen 9'lar okulun atık düzenini hiç bilmiyor. Onları nasıl karşılayalım?\"");
                     Opt("Tanıtım günü düzenle", "9. sınıfların bilgisi ve alışkanlığı çok artar", 2000, () => { foreach (var s in students) if (s.classNo % 4 == 0) s.Learn(.35f, .3f); return "Yeni öğrenciler atık merkezini gezdi, ilk çöplerini kendileri ayırdı."; });
                     Opt("Üst sınıflar anlatsın", "Bilinç yükseldikçe 9'lar daha çok öğrenir", 0, () => { float a = Awareness; foreach (var s in students) if (s.classNo % 4 == 0) s.Learn(.3f * a, .3f * a); return a > .5f ? "Üst sınıflar işi biliyordu, 9'lara güzelce anlattılar." : "Üst sınıfların kendisi de pek bilmiyordu. 9'ların kafası biraz karıştı."; }); break;
+                case >= EvTedarik: NewEvents(id, Who, Opt); break;
                 case >= EvFirtina: SkyEvents(id, Who, Opt); break;
                 default: MoreEvents(id, Who, Opt); break;
             }

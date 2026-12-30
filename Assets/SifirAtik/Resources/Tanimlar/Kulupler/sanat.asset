@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7868eaeb9de3104f9d1a3b37d861d16, type: 3}
+  m_Name: sanat
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.ClubSO
+  id: sanat
+  title: "K\xFClt\xFCr ve Sanat Kul\xFCb\xFC"
+  description: "Resim, m\xFCzik ve at\u0131ktan heykeller."
+  icon: c -4 -3 5;l .8 -3 9 9;l 9 9 6 9.6;c -5.5 -1.5 1
+  order: 7
+  startMembers: 14
+  passiveAfterDays: 15
+  rankXp: 0000000014000000320000005a000000
+  perk: 4
+  perkPower: 0.12
+  perkText: "At\xF6lyeyle \xE7al\u0131\u015F\u0131r, robot bak\u0131m\u0131 ucuzlar"
+  zoneName: "Resim Dersli\u011Fi"
+  color: {r: 0.54901963, g: 0.41960785, b: 0.69411767, a: 1}
+  rivals: []
+  goals:
+  - {fileID: 11400000, guid: 5cf66e6391ec0fd4e81fa915598e74de, type: 2}
+  - {fileID: 11400000, guid: 1625b9405d2b665468bf2a5494b5993d, type: 2}

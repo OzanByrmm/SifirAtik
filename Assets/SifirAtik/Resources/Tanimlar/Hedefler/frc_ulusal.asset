@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf4cfdf9765a5d44d8d28ee7ea2af8ea, type: 3}
+  m_Name: frc_ulusal
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.ClubGoalSO
+  id: frc_ulusal
+  title: FRC ulusal finali
+  description: "T\xFCrkiye'nin en iyi k\u0131rk tak\u0131m\u0131."
+  icon: 
+  order: 8
+  openDay: 68
+  dueDay: 71
+  resultDay: 83
+  cost: 4500
+  minRank: 1
+  baseChance: 0.35
+  travel: 1
+  needsRobot: 1
+  success:
+    money: 9000
+    reputation: 18
+    xp: 50
+    days: 7
+    morale: 12
+    waste: 1
+    research: 1.25
+    text: "Kupa vitrinde. Yan\u0131nda el yap\u0131m\u0131 kaide."
+  failure:
+    money: 0
+    reputation: 4
+    xp: 20
+    days: 1
+    morale: 0
+    waste: 1
+    research: 1
+    text: "D\xFCnya \u015Fampiyonuna yenildik, sorun de\u011Fil."

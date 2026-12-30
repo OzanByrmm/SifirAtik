@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99ec825c4c2431247b036ff2aae910b2, type: 3}
+  m_Name: temiz_07
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.SocialPostSO
+  id: temiz_07
+  title: temiz
+  description: 
+  icon: 
+  order: 7
+  account: "\u0130l\xE7e Belediyesi"
+  trigger: temiz
+  weight: 1
+  cooldownDays: 9
+  reputation: 1
+  official: 1
+  variants:
+  - "BAKMTAL temizlikte il\xE7emize \xF6rnek oluyor. Te\u015Fekk\xFCrler gen\xE7ler."

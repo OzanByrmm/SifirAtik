@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf4cfdf9765a5d44d8d28ee7ea2af8ea, type: 3}
+  m_Name: hava_teknofest
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.ClubGoalSO
+  id: hava_teknofest
+  title: "TEKNOFEST \xF6n eleme"
+  description: "Geri d\xF6n\xFC\u015F\xFCm malzemesinden insans\u0131z hava arac\u0131."
+  icon: 
+  order: 6
+  openDay: 55
+  dueDay: 60
+  resultDay: 75
+  cost: 2600
+  minRank: 1
+  baseChance: 0.4
+  travel: 0
+  needsRobot: 0
+  success:
+    money: 5000
+    reputation: 12
+    xp: 36
+    days: 1
+    morale: 7
+    waste: 1
+    research: 1
+    text: "Finaldeyiz! G\xF6vdesi pet \u015Fi\u015Feden."
+  failure:
+    money: 0
+    reputation: 0
+    xp: 12
+    days: 1
+    morale: -2
+    waste: 1
+    research: 1
+    text: "Teknik rapor puan\u0131 yetmedi."

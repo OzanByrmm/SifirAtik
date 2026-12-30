@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b474848491a56f4e852ea02d23109c4, type: 3}
+  m_Name: sensor_2
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.RobotPartSO
+  id: sensor_2
+  title: LIDAR
+  description: "Yolunu g\xF6r\xFCr: %15 h\u0131zl\u0131, az y\u0131pran\u0131r"
+  icon: 
+  order: 32
+  slot: 3
+  cost: 2200
+  capacity: 0
+  speed: 1.15
+  energy: 0.9
+  wear: 0.7
+  sort: 0
+  tech: 1

@@ -13,16 +13,15 @@ namespace SifirAtik
         public static UI I;
         public static bool PointerOver => EventSystem.current && EventSystem.current.IsPointerOverGameObject();
         static readonly Color Dark = Data.Hex("123528"), Mid = Data.Hex("1D4D3A"), Lime = Data.Hex("A6E04B"), Cream = Data.Hex("F6F3E9"), Card = Color.white, Ink = Data.Hex("1C2B25"), Soft = Data.Hex("6B7A72"), Red = Data.Hex("CC4437"), Amber = Data.Hex("F2B632");
-        Font font; Sprite round; RectTransform root, side, content, info, toasts, modal; Text sideTitle; int open = -1, seen = -1; object seenSel;
-        readonly List<Action> hud = new(), panel = new(), infoB = new(); List<Action> target; float refresh; readonly Image[] tabImg = new Image[7], floorImg = new Image[4], speedImg = new Image[4];
-        static readonly string[] Tabs = { "Satın Al", "Personel", "Gelir", "Eğitim", "Robotik", "Araştırma", "Hedefler" };
+        Sprite round; RectTransform root, side, content, info, toasts, modal; Label sideTitle; int open = -1, seen = -1; object seenSel;
+        readonly List<Action> hud = new(), panel = new(), infoB = new(); List<Action> target; float refresh; readonly Image[] tabImg = new Image[7], floorImg = new Image[4], speedImg = new Image[5]; CanvasScaler scaler;
+        static readonly string[] Tabs = { "Satın Al", "Personel", "Gelir", "Okul", "Robotik", "Araştırma", "Hedefler" };
 
         void Awake()
         {
-            I = this; font = Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI Semibold", "Segoe UI", "Arial" }, 24); if (!font) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            round = Rounded();
-            var c = gameObject.AddComponent<Canvas>(); c.renderMode = RenderMode.ScreenSpaceOverlay; c.sortingOrder = 10;
-            var s = gameObject.AddComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(1920, 1080); s.matchWidthOrHeight = .5f;
+            I = this; round = Rounded();
+            var c = gameObject.AddComponent<Canvas>(); c.renderMode = RenderMode.ScreenSpaceOverlay; c.sortingOrder = 10; c.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1;
+            var s = gameObject.AddComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(1920, 1080); s.matchWidthOrHeight = .5f; scaler = s;
             gameObject.AddComponent<GraphicRaycaster>(); root = (RectTransform)transform;
             if (!EventSystem.current) { var e = new GameObject("EventSystem", typeof(EventSystem)); e.AddComponent<InputSystemUIInputModule>().AssignDefaultActions(); }
         }
@@ -48,10 +47,9 @@ namespace SifirAtik
         }
         static RectTransform At(RectTransform r, Vector2 anchor, Vector2 pos, Vector2 size) { r.anchorMin = r.anchorMax = r.pivot = anchor; r.anchoredPosition = pos; r.sizeDelta = size; return r; }
         static RectTransform Fill(RectTransform r, float l = 0, float b = 0, float rr = 0, float t = 0) { r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = new Vector2(l, b); r.offsetMax = new Vector2(-rr, -t); return r; }
-        Text Txt(Transform p, string s, int size, Color c, TextAnchor a = TextAnchor.MiddleLeft)
+        Label Txt(Transform p, string s, int size, Color c, TextAnchor a = TextAnchor.MiddleLeft)
         {
-            var g = new GameObject("Yazi", typeof(RectTransform)); g.transform.SetParent(p, false); var t = g.AddComponent<Text>(); t.font = font; t.text = s; t.fontSize = size; t.color = c; t.alignment = a; t.raycastTarget = false;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow; Fill((RectTransform)g.transform); return t;
+            var g = new GameObject("Yazi", typeof(RectTransform)); g.transform.SetParent(p, false); var t = g.AddComponent<Label>(); t.font = Label.Face; t.fontSize = size; t.color = c; t.Anchor = a; t.raycastTarget = false; t.richText = true; t.Wrap = true; t.text = s; Fill((RectTransform)g.transform); return t;
         }
         Button Btn(Transform p, string s, Color c, Color tc, Action a, int size = 20)
         {
@@ -76,10 +74,10 @@ namespace SifirAtik
             if (g.binsPlaced == 0) return "Kantine bir geri dönüşüm ünitesi koy";
             if (!g.collectors.Exists(c => c.area != Area.Tumu || c.duty != Duty.Hepsi || c.orders.Count > 0) && g.totalSales == 0) return "Personel panelinden bir görevliye bölge ver";
             if (g.totalSales == 0) return "Gelir panelinden ayrıştırılan atıkları sat";
-            if (g.trainingsDone == 0) return "Eğitim panelinden okula bir eğitimci çağır";
+            if (g.trainingsDone == 0) return "Okul panelinden okula bir eğitimci çağır";
             if (!Array.Exists(g.tech, x => x) && !Array.Exists(g.teams, x => x.Busy)) return "Araştırmayı aç (T) ve bir takıma ilk işini ver";
             if (g.Has(Tech.Robot) && g.robotsBuilt == 0) return "Robotik panelinden ilk robotunu tasarla";
-            if (g.cert >= Data.Certs.Length) return "Platin belge alındı. Okulun artık örnek bir okul!";
+            if (g.clubs.Open > 0 && g.day < 40 && !g.clubs.asks.Exists(x => x.Waiting || x.state > Ask.Red)) return "Okul panelinde bir kulüp bütçe bekliyor"; if (g.cert >= Data.Certs.Length) return "Platin belge alındı. Okulun artık örnek bir okul!";
             var c = Data.Certs[g.cert]; return $"{c.name}: {g.recycledKg:0}/{c.kg} kg, bilinç %{g.Awareness * 100:0}/{c.aware * 100:0}" + (g.demoDone ? "" : $"\nKârlı gün {Mathf.Min(g.profitDays, Data.DemoProfitDays)}/{Data.DemoProfitDays}");
         }
         public int TabOpen => open;
@@ -87,13 +85,15 @@ namespace SifirAtik
         // ---------- Bildirim ve pencereler ----------
         RectTransform Modal(float w, float h, string title)
         {
-            CloseDrop(); if (modal) Destroy(modal.gameObject); modal = Fill(Box(root, new Color(.03f, .1f, .07f, .72f), "Perde"), -30, -30, -30, -30); var b = At(Box(modal, Cream, "Pencere"), Vector2.one * .5f, Vector2.zero, new Vector2(w, h)); Fill(Txt(b, title, 36, Ink, TextAnchor.UpperLeft).rectTransform, 40, 0, 40, 30); return b;
+            CloseDrop(); if (modal) Destroy(modal.gameObject); modal = Fill(Box(root, new Color(.03f, .1f, .07f, .72f), "Perde"), -30, -30, -30, -30); var b = At(Box(modal, Cream, "Pencere"), Vector2.one * .5f, Vector2.zero, new Vector2(w, h)); modal.gameObject.AddComponent<Fade>(); Fill(Txt(b, title, 36, Ink, TextAnchor.UpperLeft).rectTransform, 40, 0, 40, 30); return b;
         }
-        void CloseModal() { if (modal) Destroy(modal.gameObject); modal = null; menuOpen = false; }
+        void CloseModal() { if (modal) Destroy(modal.gameObject); modal = null; calendar = null; menuOpen = false; }
+        /// <summary>Açık pencereyi ve listeyi kapatır.</summary>
+        public void CloseAll() { CloseDrop(); if (TreeOpen) ToggleTree(false); CloseModal(); }
         void Welcome()
         {
             var g = Game.I; g.SetSpeed(0); var b = Modal(720, 430, "Sıfır Atık"); Fill(Txt(b, "Çöpü topla, ayır, sat. Kazandığınla okulu değiştir.", 21, Ink, TextAnchor.UpperLeft).rectTransform, 40, 0, 40, 88);
-            string[] k = { "Tekerlek", "WASD, sağ tuş", "Z / X", "Boşluk, T, ESC" }, v = { "kat değiştir", "gezin ve döndür", "yakınlaş, uzaklaş (Ctrl + tekerlek de olur)", "duraklat, araştırma, menü" };
+            string[] k = { "Tekerlek", "WASD, sağ tuş", "Z / X", "Boşluk, T, C, ESC" }, v = { "kat değiştir", "gezin ve döndür", "yakınlaş, uzaklaş (Ctrl + tekerlek de olur)", "duraklat, araştırma, takvim, menü" };
             for (int i = 0; i < 4; i++) { Fill(Txt(b, k[i], 18, Good, TextAnchor.UpperLeft).rectTransform, 40, 0, 40, 146 + i * 34); Fill(Txt(b, v[i], 18, Soft, TextAnchor.UpperLeft).rectTransform, 230, 0, 40, 146 + i * 34); }
             At((RectTransform)Btn(b, Game.HasSave ? "Yeni oyun" : "Başla", Game.HasSave ? Mid : Good, Color.white, () => { CloseModal(); g.SetSpeed(1); }, 22).transform, new Vector2(1, 0), new Vector2(Game.HasSave ? -256 : -40, 34), new Vector2(200, 56));
             if (Game.HasSave) At((RectTransform)Btn(b, "Devam et", Good, Color.white, () => { CloseModal(); g.Load(); g.SetSpeed(1); }, 22).transform, new Vector2(1, 0), new Vector2(-40, 34), new Vector2(200, 56));
@@ -102,13 +102,13 @@ namespace SifirAtik
         void DayReport()
         {
             var g = Game.I; float net = 0; string l = "", r = ""; int n = 0; foreach (var e in g.lastLedger) { if (Mathf.Abs(e.Value) < .5f) continue; n++; l += e.Key + "\n"; r += (e.Value > 0 ? "+" : "") + Data.TL(e.Value) + "\n"; net += e.Value; }
-            float h = 268 + n * 27; var b = Modal(600, h, g.gameOver ? "Bütçe tükendi" : $"{g.day}. gün bitti"); Fill(Txt(b, (net >= 0 ? "+" : "") + Data.TL(net), 34, net >= 0 ? Good : Red, TextAnchor.UpperRight).rectTransform, 0, 0, 40, 32);
+            float h = 268 + n * 27; var b = Modal(600, h, g.gameOver ? "Bütçe tükendi" : $"{Game.DateText(g.day)} bitti"); Fill(Txt(b, (net >= 0 ? "+" : "") + Data.TL(net), 34, net >= 0 ? Good : Red, TextAnchor.UpperRight).rectTransform, 0, 0, 40, 32);
             Fill(Txt(b, l, 19, Ink, TextAnchor.UpperLeft).rectTransform, 40, 0, 40, 98); Fill(Txt(b, r, 19, Ink, TextAnchor.UpperRight).rectTransform, 40, 0, 40, 98);
             int tot = g.rightToday + g.wrongToday + g.litterToday; Fill(Txt(b, $"Temizlik %{g.lastClean:0}\nDoğru kutu %{(tot > 0 ? 100f * g.rightToday / tot : 0):0}", 18, Soft, TextAnchor.LowerLeft).rectTransform, 40, 34, 380);
             if (g.redDays > 0 && !g.gameOver) Fill(Txt(b, $"{g.redDays} gündür eksidesin, 3 günde oyun biter", 17, Red, TextAnchor.LowerLeft).rectTransform, 40, 92, 40);
-            At((RectTransform)Btn(b, g.gameOver ? "Yeniden başla" : "Geceye geç", Good, Color.white, () => { if (g.gameOver) g.Restart(); else Next(g.StartNight); }, 21).transform, new Vector2(1, 0), new Vector2(-40, 30), new Vector2(170, 56));
-            if (!g.gameOver) At((RectTransform)Btn(b, "Sonraki gün", Mid, Color.white, () => Next(g.NextDay), 21).transform, new Vector2(1, 0), new Vector2(-220, 30), new Vector2(160, 56));
-            void Next(Action go) { CloseModal(); if (demoPending) { demoPending = false; DemoEnd(); } else go(); }
+            At((RectTransform)Btn(b, g.gameOver ? "Yeniden başla" : g.yearDone ? "Yıl karnesi" : "Geceye geç", Good, Color.white, () => { if (g.gameOver) g.Restart(); else Next(g.StartNight); }, 21).transform, new Vector2(1, 0), new Vector2(-40, 30), new Vector2(170, 56));
+            if (!g.gameOver && !g.yearDone) At((RectTransform)Btn(b, "Sonraki gün", Mid, Color.white, () => Next(g.NextDay), 21).transform, new Vector2(1, 0), new Vector2(-220, 30), new Vector2(160, 56));
+            void Next(Action go) { CloseModal(); if (demoPending) { demoPending = false; DemoEnd(); } else if (g.yearDone) YearReport(); else go(); }
         }
         public void NextDay() { CloseModal(); Game.I.NextDay(); }
 

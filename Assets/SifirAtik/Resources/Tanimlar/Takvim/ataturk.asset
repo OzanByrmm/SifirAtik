@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29fc8b0b0ed73b646a35e58f288a953e, type: 3}
+  m_Name: ataturk
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.CalendarEventSO
+  id: ataturk
+  title: "Atat\xFCrk'\xFC Anma"
+  description: "10 Kas\u0131m: 09.05'te b\xFCt\xFCn okul sayg\u0131 duru\u015Funda."
+  icon: 
+  order: 24
+  day: 24
+  length: 1
+  noticeDays: 2
+  money: 0
+  eventId: -1
+  monthDay: 0
+  waste: 0.85
+  holiday: 0
+  irreversible: 0
+  locks: 2

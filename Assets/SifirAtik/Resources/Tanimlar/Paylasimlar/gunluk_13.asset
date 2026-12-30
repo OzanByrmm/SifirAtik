@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99ec825c4c2431247b036ff2aae910b2, type: 3}
+  m_Name: gunluk_13
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.SocialPostSO
+  id: gunluk_13
+  title: gunluk
+  description: 
+  icon: 
+  order: 13
+  account: '@zeynep.12c'
+  trigger: gunluk
+  weight: 1
+  cooldownDays: 3
+  reputation: 0
+  official: 0
+  variants:
+  - "Pil kutusu dolmu\u015F, eski kumandam\u0131 sonunda att\u0131m."
+  - "K\xFCt\xFCphanede en g\xFCzel masa cam kenar\u0131. S\xF6ylemedim say\u0131n."

@@ -1,36 +1,41 @@
 using System;
 using System.Collections.Generic;
+using SifirAtik.Contracts;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
 namespace SifirAtik
 {
-    public enum Hava { Acik, Bulutlu, Sis, Yagmur, Firtina, Kar, Tipi }
+    public enum Hava { Acik, Bulutlu, Sis, Yagmur, Firtina, Kar, Tipi, Ciseleme, Ruzgar, SicakDalga, Don, SiddetliDon, Sel }
     [Serializable] public class WxPart { public int k; public float at; }
 
     /// <summary>Mevsime göre rastgele hava: her gün birkaç parçadan oluşur, yarının havası önceden bellidir.</summary>
     public partial class Game
     {
-        public const int EvFirtina = 29, EvAgac = 30, EvKar = 31, EvTipi = 32, EvDam = 33;
-        public static readonly string[] HavaName = { "açık", "bulutlu", "sisli", "yağmurlu", "fırtınalı", "karlı", "tipi" };
-        // Acik, Bulutlu, Sis, Yagmur, Firtina, Kar, Tipi
-        static readonly float[][] Odds = { new[] { 34f, 27, 10, 21, 8, 0, 0 }, new[] { 20f, 22, 9, 8, 0, 31, 10 }, new[] { 42f, 23, 5, 24, 6, 0, 0 }, new[] { 70f, 17, 0, 7, 6, 0, 0 } };
+        public const int EvFirtina = 29, EvAgac = 30, EvKar = 31, EvTipi = 32, EvDam = 33, EvSel = 34, EvSicak = 35, EvAyaz = 36;
+        public static readonly string[] HavaName = { "açık", "bulutlu", "sisli", "yağmurlu", "fırtınalı", "karlı", "tipi", "çiseliyor", "rüzgârlı", "çok sıcak", "don", "şiddetli don", "sel" };
+        readonly Dictionary<string, int> hazardLast = new();
         public readonly List<WxPart> plan = new(), nextPlan = new(); [NonSerialized] public Hava hava;
         /// <summary>Yerdeki kar ve ıslaklık, 0-1.</summary>
         [NonSerialized] public float snow, wet; [NonSerialized] public bool snowPlay;
         int skyEvent = -1, skyDay; bool loose, warned; float gust; int blown;
-        public bool Wet => hava is Hava.Yagmur or Hava.Firtina or Hava.Tipi;
+        public bool Wet => hava is Hava.Yagmur or Hava.Firtina or Hava.Tipi or Hava.Sel or Hava.SiddetliDon;
         /// <summary>Yağışta ya da olay kararıyla teneffüsler bina içinde geçer.</summary>
         public bool Inside => Wet || indoor > 0;
 
-        static int SeasonOf(int d) => (d - 1) % YearLen / 6;
-        static Hava Pick(int season) { var o = Odds[season]; float s = 0; foreach (float x in o) s += x; float r = Random.value * s; for (int i = 0; i < o.Length; i++) { if (r < o[i]) return (Hava)i; r -= o[i]; } return Hava.Acik; }
-        static bool Hard(Hava h) => h is Hava.Firtina or Hava.Tipi;
-        static void DrawPlan(List<WxPart> l, int d)
+        static bool Hard(Hava h) => h is Hava.Firtina or Hava.Tipi or Hava.Sel or Hava.SiddetliDon;
+        /// <summary>Günlerin çoğu sakindir; yarısından azında, aya göre ağırlıklı tek bir hava olayı çıkar. Aynı olay bekleme süresi dolmadan tekrar gelmez.</summary>
+        HazardSO PickHazard(int d)
+        {
+            int m = MonthOf(d); float s = 0; foreach (var h in Catalog.Hazards) s += Weight(h); if (s <= 0) return null; float r = Random.value * s; foreach (var h in Catalog.Hazards) { float w = Weight(h); if (w <= 0) continue; if (r < w) return h; r -= w; } return null;
+            float Weight(HazardSO h) => h.hidden || h.skyId < 0 || hazardLast.TryGetValue(h.id, out int l) && d - l < h.cooldownDays && d >= l ? 0 : h.monthWeight[m];
+        }
+        void DrawPlan(List<WxPart> l, int d)
         {
             l.Clear(); if (d == 1) { l.Add(new WxPart { k = (int)Hava.Acik }); l.Add(new WxPart { k = (int)Hava.Bulutlu, at = 1230 }); return; }
-            int s = SeasonOf(d); float[] at = { 0, Random.Range(590f, 760), Random.Range(860f, 1010), Random.Range(1180f, 1420) }; bool hard = false; int last = -1;
-            foreach (float t in at) { var h = Pick(s); if (Hard(h)) { if (hard || t == 0) h = s == 1 ? Hava.Kar : Hava.Bulutlu; else hard = true; } if ((int)h == last) continue; last = (int)h; l.Add(new WxPart { k = last, at = t }); }
+            Hava Calm() => Random.value < .64f ? Hava.Acik : Hava.Bulutlu; void Put(Hava h, float at) { if (l.Count == 0 || l[^1].k != (int)h) l.Add(new WxPart { k = (int)h, at = at }); } Put(Calm(), 0);
+            var z = Random.value < .45f ? PickHazard(d) : null; if (!z) { Put(Calm(), Random.Range(640f, 960)); return; }
+            hazardLast[z.id] = d; var sky = (Hava)z.skyId; float from = sky is Hava.Sis or Hava.Don ? Random.Range(420f, 470) : Random.Range(530f, 860), len = Random.Range(z.durationMinutes.x, z.durationMinutes.y); Put(sky, from); Put(Calm(), Mathf.Min(1420, from + len));
         }
         Hava PlanAt(float m) { var h = Hava.Acik; foreach (var p in plan) if (p.at <= m) h = (Hava)p.k; return h; }
         /// <summary>Okul saatlerindeki havanın kısa özeti: "Bulutlu, sonra yağmurlu".</summary>
@@ -48,20 +53,25 @@ namespace SifirAtik
         public void ForceWeather(Hava h) { plan.RemoveAll(p => p.at >= minute); plan.Add(new WxPart { k = (int)h, at = minute }); SetHava(h); }
         void SetHava(Hava h)
         {
-            if (h == hava) return; hava = h; if (!Wet) { indoor = 0; loose = false; } gust = 3; blown = 0; version++;
+            if (h == hava) return; var old = Catalog.Sky(hava); hava = h; Announce(old, false); Announce(Catalog.Sky(h), true); if (!Wet) { indoor = 0; loose = false; } gust = 3; blown = 0; version++;
             if (night || skyDay == day || minute > 1000) return;
-            skyEvent = h switch { Hava.Yagmur => Random.value < .65f ? Random.value < .5f ? EvYagmur : EvDam : -1, Hava.Firtina => EvFirtina, Hava.Kar => Random.value < .6f ? EvKar : -1, Hava.Tipi => EvTipi, _ => -1 };
+            skyEvent = h switch { Hava.Yagmur => Random.value < .65f ? Random.value < .5f ? EvYagmur : EvDam : -1, Hava.Firtina => EvFirtina, Hava.Kar => Random.value < .6f ? EvKar : -1, Hava.Tipi => EvTipi, Hava.Sel => EvSel, Hava.SicakDalga => Random.value < .6f ? EvSicak : -1, Hava.SiddetliDon => EvAyaz, _ => -1 };
+        }
+        /// <summary>Sert havada organizasyon ve gezi kilitlenir, hız 1x'e iner.</summary>
+        void Announce(HazardSO z, bool on)
+        {
+            if (!z) return; if (z.severe) { if (on) { gate.Lock(ActionGate.Hava, ActionKind.Organize | ActionKind.Travel, z.title + " sürerken yapılamaz"); if (!night && clock.Chosen > 1) SetSpeed(1); } else gate.Unlock(ActionGate.Hava); } bus.Publish(new HazardChanged(z.id, on, z.hidden));
         }
         void TickWeather()
         {
             if (plan.Count == 0) DrawPlan(plan, day); if (nextPlan.Count == 0) DrawPlan(nextPlan, day + 1);
             float dt = Time.deltaTime * (night ? NightRate : 1); SetHava(PlanAt(minute));
-            bool fall = hava is Hava.Kar or Hava.Tipi, rain = hava is Hava.Yagmur or Hava.Firtina;
-            snow = Mathf.Clamp01(snow + dt * (fall ? hava == Hava.Tipi ? .022f : .012f : rain ? -.02f : Season == 1 ? -.0011f : -.02f)); wet = Mathf.Clamp01(wet + dt * (rain ? .035f : snow > .05f && !fall && Season != 1 ? .02f : -.009f));
-            if (!warned && !night) foreach (var p in plan) if (Hard((Hava)p.k) && p.at > minute && p.at - minute < 45) { warned = true; Toast((Hava)p.k == Hava.Firtina ? "Fırtına yaklaşıyor: bahçedeki çöpler savrulabilir." : "Tipi yaklaşıyor.", true); }
-            if (Hard(hava) && (gust -= Time.deltaTime) <= 0)
+            bool fall = hava is Hava.Kar or Hava.Tipi, rain = hava is Hava.Yagmur or Hava.Firtina or Hava.Sel;
+            snow = Mathf.Clamp01(snow + dt * (fall ? hava == Hava.Tipi ? .022f : .012f : rain ? -.02f : Season == 1 ? -.0011f : -.02f)); if (hava is Hava.Don or Hava.SiddetliDon) snow = Mathf.Max(snow, Mathf.MoveTowards(snow, .3f, dt * .012f)); wet = Mathf.Clamp01(wet + dt * (rain ? .035f : hava == Hava.Ciseleme ? wet < .5f ? .012f : 0 : snow > .05f && !fall && Season != 1 ? .02f : -.009f));
+            if (!warned && !night) foreach (var p in plan) if (Hard((Hava)p.k) && p.at > minute && p.at - minute < 45) { warned = true; Toast((Hava)p.k switch { Hava.Firtina => "Fırtına yaklaşıyor: bahçedeki çöpler savrulabilir.", Hava.Sel => "Sel uyarısı: çok kuvvetli yağış geliyor.", Hava.SiddetliDon => "Şiddetli don geliyor.", _ => "Tipi yaklaşıyor." }, true); }
+            if (hava is Hava.Firtina or Hava.Tipi or Hava.Ruzgar && (gust -= Time.deltaTime) <= 0)
             {   // Her esintide yerdeki çöplerin bir kısmı havalanır, mahalleden de çöp gelir
-                bool big = hava == Hava.Firtina; gust = Random.Range(2f, 4.5f); Gust(big ? Mathf.Max(8, litter.Count / 4) : 4); if (big && blown < 24) { blown++; BlowIn(); }
+                bool big = hava == Hava.Firtina; gust = Random.Range(2f, 4.5f); Gust(big ? Mathf.Max(8, litter.Count / 4) : hava == Hava.Ruzgar ? 1 : 4); if (big && blown < 24) { blown++; BlowIn(); }
             }
             TickFlights();
         }
@@ -138,6 +148,21 @@ namespace SifirAtik
                     Opt("Çatıyı onart", "Sorun biter", 900, () => "Usta iki kiremit değiştirdi. Salon kuru, Hüseyin'in yüzü güldü.", true);
                     Opt("Yağmur suyunu biriktirelim", "Bilgi ve alışkanlık artar", 500, () => { Teach(.03f, .03f); return "Oluklar bir varile bağlandı. Bahçe artık şebeke suyu içmiyor."; }, true);
                     Opt("Kovayla idare et", "Spor salonuna 12 çöp dağılır", 0, () => { Scatter("Spor Salonu", 12); return "Kova doldu, sonra taştı. Eski pankartlar hamur oldu."; }, true); break;
+                case EvSel:
+                    Who(3, "Kerem Bey", "Belediye görevlisi", "Bahçeyi su bastı", "\"Mazgallar tıkanmış, su kapıya dayandı. İçinde ne ararsan var: şişe, poşet, yaprak. Pompa göndereyim mi?\"");
+                    Opt("Pompa ve ekip iste", "Bahçedeki bütün çöp toplanır", 1200, () => { for (int i = litter.Count - 1; i >= 0; i--) if (map.zones[litter[i].zone].Outdoor && !litter[i].flying) RemoveLitter(litter[i]); return "İki saatte su çekildi. Mazgaldan 40 kapak çıktı."; }, true);
+                    Opt("Öğrencilerle mazgal temizliği", "Alışkanlık artar, bahçeye 15 çöp yayılır", 0, () => { Teach(.02f, .04f); Scatter("Avlu", 15); return "Çizmeler giyildi. Herkes tıkayanın kendi çöpü olduğunu gördü."; }, true);
+                    Opt("Su çekilmesini bekle", "Bahçeye 45 çöp yayılır, koku artar", 0, () => { Scatter("Avlu", 25); Scatter("Ön Bahçe", 20); odor.Add(map.zones.FindIndex(x => x.name == "Avlu"), 35); return "Su akşama çekildi, getirdiklerini bıraktı."; }, true); break;
+                case EvSicak:
+                    Who(9, "Serkan Hoca", "Beden eğitimi öğretmeni", "Sıcak bastı", "\"Gölge bile yanıyor. Çocuklar su almaktan kantini kuruttu, kutular pet şişe doldu. Bir çare bulalım.\"");
+                    Opt("Su sebili kur", "4 gün %15 daha az çöp, moral artar", 900, () => { AddEffect("Su sebili", 4, .85f); Mood(5); return "Sebilin önünde matara kuyruğu var. Pet şişe satışı yarıya indi."; }, true);
+                    Opt("Matarasını getirene serin sınıf", "Alışkanlık artar", 0, () => { Teach(.01f, .04f); return "Klimalı sınıfa giriş bileti matara oldu."; }, true);
+                    Opt("Bir şey yapma", "Bugün %25 daha çok çöp, moral düşer", 0, () => { AddEffect("Sıcak dalgası", 1, 1.25f); Mood(-4); return "Öğleden sonra kimse kıpırdamadı. Şişeler de."; }, true); break;
+                case EvAyaz:
+                    Who(1, "Selma Hoca", "Müdür yardımcısı", "Şiddetli don", "\"Borular dondu donacak, bahçe buz pisti. Robotların pilleri de çabuk bitiyor.\"");
+                    Opt("Tuzla ve boruları sar", "Bir şey bozulmaz", 700, () => "Tuz serpildi, borular battaniyelendi. Okul sıcak kaldı.", true);
+                    Opt("Atölye ısı yalıtımı yapsın", "Bilgi artar, araştırma bugün %20 yavaşlar", 0, () => { Teach(.04f, .01f); AddEffect("Yalıtım günü", 1, 1, work: .8f); return "Eski köpükler ambalaj değil yalıtım oldu."; }, true);
+                    Opt("Dayanırız", "Robotlar yıpranır, moral düşer", 0, () => { foreach (var c in collectors) if (c.robot) c.wear = Mathf.Min(.95f, c.wear + .2f); Mood(-5); return "Dayandık. Robotların eklemleri aynı fikirde değil."; }, true); break;
             }
         }
     }

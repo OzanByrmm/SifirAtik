@@ -22,14 +22,7 @@ namespace SifirAtik
         void Update()
         {
             var g = Game.I; var m = Mouse.current; var k = Keyboard.current; if (m == null || !Camera.main) return;
-            if (k != null)
-            {
-                if (k.escapeKey.wasPressedThisFrame) UI.I.Escape(); if (k.tKey.wasPressedThisFrame && (UI.I.TreeOpen || !UI.I.Blocking)) UI.I.ToggleTree(!UI.I.TreeOpen);
-                if (UI.I.Blocking) return;
-                if (k.spaceKey.wasPressedThisFrame) g.SetSpeed(Time.timeScale == 0 ? 1 : 0);
-                if (k.digit1Key.wasPressedThisFrame) Rig.UserView(0); if (k.digit2Key.wasPressedThisFrame) Rig.UserView(1);
-                if (k.digit3Key.wasPressedThisFrame) Rig.UserView(2); if (k.digit4Key.wasPressedThisFrame) Rig.UserView(-1);
-            }
+            InputRouter.Update(Rig); if (!InputRouter.MapFree) return;
             if (selected is Component sc && !sc) Select(null);
             if (!ring) { ring = Art.Ring(null); }
             var st = SelT; ring.SetActive(st); if (st) ring.transform.SetPositionAndRotation(st.position + Vector3.up * .06f, Quaternion.Euler(0, Time.unscaledTime * 40, 0));
@@ -65,7 +58,7 @@ namespace SifirAtik
         void Place(Ray ray, bool over, Mouse m, Keyboard k)
         {
             var g = Game.I; int v = g.map.View; float y = Mathf.Max(0, v) * SchoolMap.FloorH;
-            if (k != null && k.rKey.wasPressedThisFrame) ghostYaw += 90;
+            if (InputRouter.Rotate) ghostYaw += 90;
             if (new Plane(Vector3.up, new Vector3(0, y, 0)).Raycast(ray, out float t)) ghost.transform.SetPositionAndRotation(ray.GetPoint(t), Quaternion.Euler(0, ghostYaw, 0));
             var p = ghost.transform.position; ghostZone = g.map.ZoneAt(p, v, .3f);
             valid = ghostZone >= 0 && g.map.zones[ghostZone].kind != ZoneKind.Merdiven && !g.bins.Exists(b => (b.transform.position - p).sqrMagnitude < (placing == BinKind.GeriDonusum || b.kind == BinKind.GeriDonusum ? 3.2f : .8f));

@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29fc8b0b0ed73b646a35e58f288a953e, type: 3}
+  m_Name: yariyil
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.CalendarEventSO
+  id: yariyil
+  title: "Yar\u0131y\u0131l tatili"
+  description: "Yar\u0131y\u0131l tatili: okul bo\u015F, b\xFCy\xFCk temizlik i\xE7in
+    iyi zaman."
+  icon: 
+  order: 49
+  day: 49
+  length: 3
+  noticeDays: 3
+  money: 0
+  eventId: -1
+  monthDay: 0
+  waste: 1
+  holiday: 1
+  irreversible: 0
+  locks: 0

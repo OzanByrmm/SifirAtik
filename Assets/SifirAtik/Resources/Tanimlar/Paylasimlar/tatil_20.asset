@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99ec825c4c2431247b036ff2aae910b2, type: 3}
+  m_Name: tatil_20
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.SocialPostSO
+  id: tatil_20
+  title: tatil
+  description: 
+  icon: 
+  order: 20
+  account: '@kaan_9a'
+  trigger: tatil
+  weight: 1
+  cooldownDays: 0
+  reputation: 0
+  official: 0
+  variants:
+  - "{konu}! Alarm\u0131 kapatt\u0131m, ruhumu a\xE7t\u0131m."
+  - "Bug\xFCn okul yok, yine de saat yedide uyand\u0131m."

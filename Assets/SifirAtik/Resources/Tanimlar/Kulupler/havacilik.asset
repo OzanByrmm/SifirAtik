@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7868eaeb9de3104f9d1a3b37d861d16, type: 3}
+  m_Name: havacilik
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.ClubSO
+  id: havacilik
+  title: "Havac\u0131l\u0131k Kul\xFCb\xFC"
+  description: "Model u\xE7ak, drone ve g\xF6ky\xFCz\xFCne bakan herkes."
+  icon: l -10 -1 10 4;l 0 1.5 -4 -8;l 0 1.5 5 9;l -8 -.5 -10 4
+  order: 2
+  startMembers: 12
+  passiveAfterDays: 15
+  rankXp: 0000000014000000320000005a000000
+  perk: 5
+  perkPower: 1.5
+  perkText: "Okulun moralini y\xFCkseltir"
+  zoneName: "Basket Sahas\u0131"
+  color: {r: 0.18431373, g: 0.47058824, b: 0.76862746, a: 1}
+  rivals:
+  - {fileID: 11400000, guid: 0ffc493219fc41345836e9631b7c2069, type: 2}
+  goals:
+  - {fileID: 11400000, guid: 7d594a26b26f5c5418c0b648076939d6, type: 2}
+  - {fileID: 11400000, guid: 4c62e885506e8b5409f6c53b4c194679, type: 2}

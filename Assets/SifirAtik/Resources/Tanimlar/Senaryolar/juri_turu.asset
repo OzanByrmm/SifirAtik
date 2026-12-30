@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b315dd6191b8b344497ba2772d7f6296, type: 3}
+  m_Name: juri_turu
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.ScenarioSO
+  id: juri_turu
+  title: "J\xFCri turu"
+  description: "Kas\u0131m ortas\u0131: oturmu\u015F bir okul, her sistem a\xE7\u0131k"
+  icon: 
+  order: 1
+  snapshot: {fileID: 4900000, guid: 3994ecf6302159040888f211f26ab45a, type: 3}

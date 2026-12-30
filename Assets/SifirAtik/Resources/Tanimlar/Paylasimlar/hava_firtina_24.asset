@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99ec825c4c2431247b036ff2aae910b2, type: 3}
+  m_Name: hava_firtina_24
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.SocialPostSO
+  id: hava_firtina_24
+  title: hava_firtina
+  description: 
+  icon: 
+  order: 24
+  account: '@burakk11'
+  trigger: hava_firtina
+  weight: 1
+  cooldownDays: 3
+  reputation: 0
+  official: 0
+  variants:
+  - "Az \xF6nce bir po\u015Fet \xFC\xE7\xFCnc\xFC kattan ge\xE7ti, el sallad\u0131."

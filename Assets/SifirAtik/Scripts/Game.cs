@@ -14,8 +14,8 @@ namespace SifirAtik
         public SchoolMap map; public Material litMaterial; public int studentCount = 126;
 
         // --- Durum ---
-        [NonSerialized] public float money, minute, saleTotal; [NonSerialized] public int day = 1, phaseIdx, bags, storageCap, version, trainingsDone, cert, posters, redDays;
-        [NonSerialized] public bool autoBags, dayOver, gameOver, won; [NonSerialized] public float recycledKg, wasteMul = 1, priceMul = 1; public const string Plain = "Sıradan bir okul günü."; [NonSerialized] public string eventText = Plain;
+        [NonSerialized] public float money, saleTotal; [NonSerialized] public int phaseIdx, bags, storageCap, version, trainingsDone, cert, posters, redDays;
+        [NonSerialized] public bool autoBags, dayOver, gameOver, won, yearDone; [NonSerialized] public float recycledKg, wasteMul = 1, priceMul = 1; public const string Plain = "Sıradan bir okul günü."; [NonSerialized] public string eventText = Plain;
         public readonly int[] mixed = new int[Data.WasteCount], stock = new int[Data.WasteCount]; public readonly float[] price = new float[Data.WasteCount], lastPrice = new float[Data.WasteCount];
         [NonSerialized] public int rightToday, wrongToday, litterToday, robotsBuilt; float cleanSum; int cleanN; [NonSerialized] public float lastClean = 100;
         public readonly List<Student> students = new(); public readonly List<Bin> bins = new(); public readonly List<Litter> litter = new();
@@ -23,14 +23,14 @@ namespace SifirAtik
         public readonly bool[] tech = new bool[Tech.All.Length]; public readonly List<int> queue = new();
         /// <summary>Ayrılmış stoğun ortalama fiyat çarpanı (temiz parti 1,2; kirli parti 0,5).</summary>
         public readonly float[] quality = new float[Data.WasteCount]; public readonly List<string> batchLog = new();
-        [NonSerialized] public int profitDays; [NonSerialized] public bool demoDone, blocked; public event Action OnDemoDone;
+        [NonSerialized] public int profitDays; [NonSerialized] public bool demoDone; public event Action OnDemoDone;
         public class Team { public string name; public int project = -1, xp, spec; public bool building; public float progress, need; public int Level => xp < 4 ? 1 : xp < 10 ? 2 : xp < 18 ? 3 : xp < 28 ? 4 : 5; public bool Busy => project >= 0 || building; }
         public readonly Team[] teams = { new Team { name = "4972 Borusan Robotik" }, new Team { name = "7444 Ay Yıldız Robotik" } };
         [Serializable] public class Candidate { public string name; public bool sorter; public float skill, salary; public int look; }
         public readonly List<Candidate> candidates = new();
         public readonly Dictionary<string, float> ledger = new(); public Dictionary<string, float> lastLedger = new();
         public event Action<string, bool> OnToast; public event Action OnDayEnd;
-        readonly Dictionary<string, float> toastTime = new(); Truck truck; float speedMul = 1; float cleanTimer;
+        readonly Dictionary<string, float> toastTime = new(); Truck truck; float cleanTimer;
 
         public Data.Phase CurrentPhase => Data.Phases[phaseIdx];
         float Avg(Func<Student, float> f) { if (students.Count == 0) return 0; float s = 0; foreach (var x in students) s += f(x); return s / students.Count; }
@@ -44,11 +44,12 @@ namespace SifirAtik
         public int StorageUsed => MixedTotal + (Has(Tech.Balya) ? (StockTotal + 1) / 2 : StockTotal);
         public int StorageLeft => storageCap - StorageUsed;
         public float Upkeep => Has(Tech.Gunes) ? 0 : Data.RobotUpkeep;
-        public int RobotKg => Has(Tech.Onarim) ? (Data.RobotKg + 1) / 2 : Data.RobotKg; public int MaxRobots => Has(Tech.Suru) ? 12 : 8;
-        public float Wages { get { float s = 0; foreach (var c in collectors) s += c.robot ? Upkeep : c.salary; foreach (var c in sorters) s += c.salary; return s; } }
-        public float Speed => dayOver || gameOver || blocked ? 0 : speedMul;
+        public int RobotKg => Has(Tech.Onarim) ? (Data.RobotKg + 1) / 2 : Data.RobotKg; public int MaxRobots => (Has(Tech.Suru) ? 12 : 8) + (Has(Tech.Otomasyon) ? 3 : 0) - (Has(Tech.Saha) ? 4 : 0);
+        public float Wages { get { float s = 0; foreach (var c in collectors) s += c.robot ? Upkeep : Wage(c.salary); foreach (var c in sorters) s += Wage(c.salary); return s; } }
+        public float Wage(float w) => Has(Tech.Usta) ? w * .85f : w;
+        public float Speed => dayOver || gameOver ? 0 : clock.Speed;
         /// <summary>Testler oyuncunun kaydına dokunmamak için bu adı değiştirir.</summary>
-        public static string SaveFile = "sifiratik.json"; static string SavePath => Path.Combine(Application.persistentDataPath, SaveFile);
+        public static string SaveFile = "sifiratik.json"; static string SavePath => Path.Combine(Application.persistentDataPath, Slot ?? SaveFile);
         public static bool HasSave => File.Exists(SavePath);
 
         void Awake()
@@ -57,9 +58,9 @@ namespace SifirAtik
         }
         void Start()
         {
-            gameObject.AddComponent<Upgrades>(); gameObject.AddComponent<Weather>(); gameObject.AddComponent<SchoolLook>(); gameObject.AddComponent<Seasons>(); gameObject.AddComponent<LeagueCup>(); gameObject.AddComponent<DayNight>(); gameObject.AddComponent<Ambience>(); SpawnStudents(); NewState(); map.SetView(0);
+            gameObject.AddComponent<Upgrades>(); gameObject.AddComponent<Weather>(); gameObject.AddComponent<SchoolLook>(); gameObject.AddComponent<Seasons>(); gameObject.AddComponent<LeagueCup>(); gameObject.AddComponent<DayNight>(); gameObject.AddComponent<Ambience>(); gameObject.AddComponent<MapOverlay>(); gameObject.AddComponent<FlagWave>(); BuildSim(); SpawnStudents(); NewState(); map.SetView(0);
         }
-        void OnDestroy() => Time.timeScale = 1;
+        void OnDestroy() { Time.timeScale = 1; Agent.Duck = false; }
 
         void NewState()
         {
@@ -77,7 +78,7 @@ namespace SifirAtik
                 }
             AddCollector(new Candidate { name = "Hüseyin", skill = 1.05f, salary = 460, look = 1 }); AddCollector(new Candidate { name = "Ali dayı", skill = 1f, salary = 450, look = 12 });
             AddSorter(new Candidate { name = "Murat Demir", skill = 1, salary = 500, look = 5, sorter = true });
-            Schedule(EvKulup); WeatherMorning(); NewDeals(); NewHalls(); NewCandidates(); SendPhase();
+            Schedule(EvKulup); ResetSim(); CalendarMorning(); WeatherMorning(); NewDeals(); NewHalls(); NewCandidates(); SendPhase();
         }
 
         void SpawnStudents()
@@ -102,60 +103,63 @@ namespace SifirAtik
         }
 
         // --- Zaman ---
-        public void SetSpeed(float s) { speedMul = s; version++; }
+        public void SetSpeed(float s) { clock.SetSpeed(s); version++; }
         void Update()
         {
-            Time.timeScale = Speed; if (Speed == 0) return; TickWeather();
+            Time.timeScale = Speed; if (Speed == 0) return; quake.Update(Time.deltaTime); TickWeather(); sim.Step(day, (int)minute); TickMood(Time.deltaTime);
             if (night) { minute += Time.deltaTime * NightRate; if (minute >= Morning) NextDay(); return; }
-            minute += Time.deltaTime; TickCraft();
+            minute += Time.deltaTime; if (!Holiday) TickCraft();
             while (phaseIdx + 1 < Data.Phases.Length && minute >= Data.Phases[phaseIdx + 1].start) { phaseIdx++; SendPhase(); }
             if (minute > 8 * 60 + 30) for (int i = 0; i < teams.Length; i++) { Work(teams[i]); if (queue.Count > 0) FeedQueue(i); }
             cleanTimer -= Time.deltaTime; if (cleanTimer <= 0) { cleanTimer = 5; cleanSum += Clean; cleanN++; CheckCert(); CheckHints(); }
             if (autoBags && bags < 8) BuyBags(true);
-            if (minute >= Data.DayEnd) EndDay(); else TickEvent();
+            if (minute >= Data.DayEnd) EndDay(); else if (!Holiday && !eventsOff && !quake.Active) TickEvent();
         }
         void SendPhase()
         {
-            foreach (var s in students) s.OnPhase(CurrentPhase);
+            if (Holiday) return; foreach (var s in students) s.OnPhase(CurrentPhase);
             if (minute > Data.DayStart + 1) Sfx.Bell();
         }
+        /// <summary>Tatilde günü beklemeden bitirir.</summary>
+        public void FinishDay() { if (!night && !dayOver && !gameOver && !quake.Active) EndDay(); }
         void EndDay()
         {
             dayOver = true; float c = cleanN > 0 ? cleanSum / cleanN : 100; lastClean = c; cleanSum = cleanN = 0;
-            Money((800 + c * 12) * (Has(Tech.Kampus) ? 1.25f : 1), "Okul bütçesi (temizliğe göre)");
-            if (Has(Tech.Bahce)) Money(600, "Okul bahçesi"); if (Has(Tech.Gunes)) Money(400, "Güneş panelleri"); if (Has(Tech.Sergi)) Money(2000 * Awareness, "İleri dönüşüm sergisi"); if (ard[4] > 0) Money(GreenIncome, "Yeşil Ar-Ge"); if (Special is { money: > 0 } sp) Money(sp.money, sp.name); AdsEvening();
-            foreach (var x in collectors) Money(-(x.robot ? Upkeep : x.salary), x.robot ? "Robot bakımı" : "Maaşlar");
-            foreach (var x in sorters) Money(-x.salary, "Maaşlar");
+            Money((800 + c * 12) * (Has(Tech.Kampus) ? 1.25f : 1) * BudgetBoost, "Okul bütçesi (temizlik ve itibar)"); MoodEvening(c);
+            if (Has(Tech.Bahce)) Money(600, "Okul bahçesi"); if (Has(Tech.Gunes)) Money(400, "Güneş panelleri"); if (Has(Tech.Sergi)) Money(2000 * Awareness, "İleri dönüşüm sergisi"); if (ard[4] > 0) Money(GreenIncome, "Yeşil Ar-Ge"); if (Special is { money: > 0 } sp) Money(sp.money, sp.title); AdsEvening();
+            foreach (var x in collectors) Money(-(x.robot ? Upkeep : Wage(x.salary)), x.robot ? "Robot bakımı" : "Maaşlar");
+            foreach (var x in sorters) Money(-Wage(x.salary), "Maaşlar");
             lastLedger = new Dictionary<string, float>(ledger);
             // Pekiştirilmeyen alışkanlık bilgiden daha hızlı unutulur
-            float forget = Has(Tech.Kultur) ? 0 : Mathf.Max(0, .012f - posters * .004f) * (Has(Tech.Radyo) ? .5f : 1);
+            float forget = Has(Tech.Kultur) ? 0 : Mathf.Max(0, Pace.Forget - posters * .004f) * (Has(Tech.Radyo) ? .5f : 1);
             foreach (var s in students)
             {
                 s.know *= 1 - forget * .5f; s.habit *= 1 - forget * 1.5f;
                 if (Has(Tech.Elci)) s.Learn(.015f, .02f); if (Has(Tech.Bahce)) s.Learn(0, .008f);
             }
             float net = 0; foreach (var v in ledger.Values) net += v; if (net > 0) profitDays++; stat.bestNet = Mathf.Max(stat.bestNet, net); stat.bestClean = Mathf.Max(stat.bestClean, c); if (c >= 90) stat.cleanDays++; CheckHints();
-            redDays = money < 0 ? redDays + 1 : 0; if (redDays >= 3) gameOver = true;
+            redDays = money < 0 ? redDays + 1 : 0; if (redDays >= 3 && !god) gameOver = true; yearDone = YearDay == YearLen;
             OnDayEnd?.Invoke(); version++; CheckDemo();
         }
         void CheckDemo() { if (demoDone || cert < Data.DemoCert || profitDays < Data.DemoProfitDays) return; demoDone = true; OnDemoDone?.Invoke(); }
         public void NextDay()
         {
             if (night) NightOut(); else { ledger.Clear(); UseHalls(); }
-            day++; minute = Data.DayStart; phaseIdx = 0; dayOver = false; rightToday = wrongToday = litterToday = 0; saleTotal = 0;
+            day++; yearDone = false; if (YearDay == 1) { yearWins = 0; yearKg = recycledKg; yearSales = totalSales; } ShowStudents(!Holiday); minute = Data.DayStart; phaseIdx = 0; dayOver = false; rightToday = wrongToday = litterToday = 0; saleTotal = 0;
             batchLog.Clear(); CalendarMorning(); LeagueMorning();
             for (int i = 0; i < Data.WasteCount; i++)
             {
                 lastPrice[i] = price[i]; float b = Data.BasePrice[i];
                 price[i] = b < 0 ? b : Mathf.Round(Mathf.Clamp(Mathf.Lerp(price[i] / b, 1, .4f) + Random.Range(-.18f, .18f), .6f, 1.5f) * priceMul * b * 10) / 10;
             }
-            NewDayEvents(); NewDeals(); NewHalls(); NewCandidates(); SendPhase(); Save(); if (eventText != Plain) Toast(eventText); version++;
+            NewDayEvents(); sim.DayStart(day, (int)minute); bus.Publish(new Contracts.DayStarted(day)); NewDeals(); NewHalls(); NewCandidates(); SendPhase(); Save(); if (eventText != Plain) Toast(eventText); version++;
         }
 
         // --- Para ---
         public void Money(float v, string cat) { money += v; ledger.TryGetValue(cat, out var o); ledger[cat] = o + v; }
         public bool Pay(float cost, string cat)
         {
+            if (god) { version++; return true; } if (cost > 0 && !gate.CanRun(Contracts.ActionKind.Spend, out var why)) { Toast(why, true); return false; }
             if (money < cost) { Toast($"Yeterli para yok ({Data.TL(cost)} gerekli).", true); return false; }
             Money(-cost, cat); version++; return true;
         }
@@ -185,7 +189,7 @@ namespace SifirAtik
             float p = price[i]; if (i == (int)Waste.Genel) return Has(Tech.Kooperatif) ? 0 : p;
             if (Has(Tech.Kooperatif)) p = Mathf.Max(p, Data.BasePrice[i]); if (stock[i] > 0) p *= quality[i];
             if (i == (int)Waste.Organik && Has(Tech.Kompost)) p *= 3; if (i == (int)Waste.Pil && Has(Tech.Onarim)) p *= 1.5f;
-            if (i is (int)Waste.Plastik or (int)Waste.Cam or (int)Waste.Metal && Has(Tech.Depozito)) p *= .9f; return p * Mul(e => e.price) * PriceBoost;
+            if (i is (int)Waste.Plastik or (int)Waste.Cam or (int)Waste.Metal && Has(Tech.Depozito)) p *= .9f; p *= Mul(e => e.price) * PriceBoost; if (policy[1] == 1) p = Mathf.Max(p, Data.BasePrice[i] * 1.05f); else if (policy[1] == 2) p *= 1.08f; return p;
         }
         /// <summary>Boşaltılan kutunun neden ucuzladığını oyuncuya söyler.</summary>
         public void BatchReport(Bin b, float dirt)
@@ -230,7 +234,7 @@ namespace SifirAtik
         public void Hire(Candidate c)
         {
             if (c.sorter && sorters.Count >= map.sortSpots.Length) { Toast("Ayrıştırma bandında boş yer yok.", true); return; }
-            if (!Pay(c.salary, "İşe alım")) return;
+            if (!Pay(c.salary * (Has(Tech.Otomasyon) ? 3 : 1), "İşe alım")) return;
             candidates.Remove(c); if (c.sorter) AddSorter(c); else AddCollector(c); Toast($"{c.name} işe başladı"); if (night) NightIn(); version++;
         }
         Collector AddCollector(Candidate c)
@@ -253,6 +257,7 @@ namespace SifirAtik
         // --- Eğitim, araştırma, robot ---
         public void CallTraining(int i)
         {
+            if (Holiday) { Toast("Bugün tatil, öğrenciler okulda değil.", true); return; }
             if (educator) { Toast("Şu anda zaten bir eğitim var.", true); return; }
             if (minute < 8 * 60 + 40 || minute > 15 * 60 + 15) { Toast("Eğitimci yalnızca 08:40 - 15:15 arasında çağrılabilir.", true); return; }
             if (!Pay(TrainingCost(i), "Eğitim")) return;
@@ -304,7 +309,7 @@ namespace SifirAtik
         }
         void Work(Team t)
         {
-            if (!t.Busy) return; t.progress += Time.deltaTime * Mul(e => e.work); if (t.progress < t.need) return;
+            if (!t.Busy) return; t.progress += Time.deltaTime * Mul(e => e.work) * (1 + clubs.Perk(Contracts.ClubPerk.Arastirma)); if (t.progress < t.need) return;
             if (t.building) { t.building = false; AddRobot(Array.IndexOf(teams, t), t.spec); Gain(t, 1); Toast($"{t.name} yeni bir temizlik robotu üretti!"); }
             else { int p = t.project; if (Tech.IsEndless(p)) ard[p - Tech.Endless]++; else tech[p] = true; Toast($"Araştırma tamamlandı: {Tech.All[p].name}"); t.project = -1; Gain(t, 2); }
             t.progress = 0; version++; Sfx.Play(true);
@@ -324,6 +329,7 @@ namespace SifirAtik
 
         public bool PlaceBin(BinKind k, int zone, Vector3 p, float yaw)
         {
+            if (!gate.CanRun(Contracts.ActionKind.Build, out var why)) { Toast(why, true); return false; }
             if (!Pay(Data.BinCost[(int)k], "Kutu alımı")) return false;
             Bin.Create(k, zone, p, yaw); binsPlaced++; Sfx.Play(false); return true;
         }
@@ -336,7 +342,7 @@ namespace SifirAtik
 
         // --- Kayıt ---
         [Serializable] class SBin { public int k, z; public Vector3 p; public float yaw; public int[] s, m; }
-        [Serializable] class SWork { public string n; public bool robot, sorter, away, temp; public int spec, team, area, duty, look; public float sal, skill; }
+        [Serializable] class SWork { public string n; public bool robot, sorter, away, temp; public int spec, team, area, duty, look; public float sal, skill, wear; public int fix; }
         [Serializable] class SLit { public int w, z; public Vector3 p; }
         [Serializable]
         class SaveData
@@ -347,27 +353,31 @@ namespace SifirAtik
             public int evId = -1, indoor; public float evMin; public bool forced; public List<Effect> eff = new(); public List<Later> later = new(); public List<int> recent = new();
             public float[] kg; public Stats stat = new(); public bool[] hint; public int[] ard, xp, spec, lgR, lgA; public int weeks, champ = -1; public bool lgDue, yearDue;
             public bool night, ads, snowPlay, loose; public List<WxPart> wx = new(), wxNext = new(); public float snow, wet; public int skyDay; public List<Deal> deals = new(); public int craft = -1, craftNow = -1, crafted, dealsDone; public float craftTime; public int[] hallPay, hallGuest; public bool[] hallOn;
+            public List<Ext> ext = new(); public float moral, itibar, yearKg, yearSales; public int[] policy; public int yearWins; public List<string> hazK = new(); public List<int> hazD = new();
         }
         /// <summary>Her an kaydedilebilir. Çalışanların taşıdığı atık depoya yazılır, süren eğitimin ücreti geri verilir.</summary>
         public void Save()
         {
             if (gameOver) return; if (dayOver) { Toast("Önce günün raporunu kapat.", true); return; }
             foreach (var c in collectors) c.DropInto(this);
-            var d = new SaveData { money = money, recycled = recycledKg, sales = totalSales, day = day, bags = bags, cap = storageCap, cert = cert, posters = posters, trainings = trainingsDone, built = robotsBuilt, placed = binsPlaced, red = redDays, auto = autoBags, ev = eventText, wm = wasteMul, pm = priceMul, mixed = mixed, stock = stock, price = price, tech = tech, ver = 3, profit = profitDays, right = rightToday, wrong = wrongToday, litterN = litterToday, minute = minute, cleanSum = cleanSum, cleanN = cleanN, demo = demoDone, qual = quality, queue = queue, evId = evId, evMin = evMinute, indoor = indoor, forced = forced, eff = effects, later = later, recent = recent, kg = kg, stat = stat, hint = hint, ard = ard, lgR = lgRight, lgA = lgAll, weeks = leagueWeeks, champ = champion, lgDue = leagueDue, yearDue = yearDue, night = night, ads = ads, snowPlay = snowPlay, loose = loose, wx = plan, wxNext = nextPlan, snow = snow, wet = wet, skyDay = skyDay, deals = deals, craft = craft, craftNow = craftNow, crafted = crafted, dealsDone = dealsDone, craftTime = craftTime, hallPay = hallPay, hallGuest = hallGuest, hallOn = hallOn };
+            var d = new SaveData { money = money, recycled = recycledKg, sales = totalSales, day = day, bags = bags, cap = storageCap, cert = cert, posters = posters, trainings = trainingsDone, built = robotsBuilt, placed = binsPlaced, red = redDays, auto = autoBags, ev = eventText, wm = wasteMul, pm = priceMul, mixed = mixed, stock = stock, price = price, tech = tech, ver = 4, profit = profitDays, right = rightToday, wrong = wrongToday, litterN = litterToday, minute = minute, cleanSum = cleanSum, cleanN = cleanN, demo = demoDone, qual = quality, queue = queue, evId = evId, evMin = evMinute, indoor = indoor, forced = forced, eff = effects, later = later, recent = recent, kg = kg, stat = stat, hint = hint, ard = ard, lgR = lgRight, lgA = lgAll, weeks = leagueWeeks, champ = champion, lgDue = leagueDue, yearDue = yearDue, night = night, ads = ads, snowPlay = snowPlay, loose = loose, wx = plan, wxNext = nextPlan, snow = snow, wet = wet, skyDay = skyDay, deals = deals, craft = craft, craftNow = craftNow, crafted = crafted, dealsDone = dealsDone, craftTime = craftTime, hallPay = hallPay, hallGuest = hallGuest, hallOn = hallOn };
             if (educator) d.money += TrainingCost(Array.IndexOf(Data.Trainings, educator.training)); foreach (var l in litter) d.lit.Add(new SLit { w = (int)l.type, z = l.zone, p = l.pos }); foreach (var e in ledger) { d.lk.Add(e.Key); d.lv.Add(e.Value); }
             d.know = students.ConvertAll(s => s.know).ToArray(); d.habit = students.ConvertAll(s => s.habit).ToArray();
             d.aware = students.ConvertAll(s => s.awareness).ToArray(); d.proj = Array.ConvertAll(teams, t => t.project); d.prog = Array.ConvertAll(teams, t => t.progress); d.need = Array.ConvertAll(teams, t => t.need); d.build = Array.ConvertAll(teams, t => t.building); d.xp = Array.ConvertAll(teams, t => t.xp); d.spec = Array.ConvertAll(teams, t => t.spec);
             foreach (var b in bins) d.bins.Add(new SBin { k = (int)b.kind, z = b.zone, p = b.transform.position, yaw = b.transform.eulerAngles.y, s = b.sorted, m = b.mixed });
-            foreach (var c in collectors) d.work.Add(new SWork { n = c.title, robot = c.robot, spec = c.robot ? c.spec.Code : 0, away = c.away, temp = c.temp, team = c.team, area = (int)c.area, duty = (int)c.duty, sal = c.salary, skill = c.skill, look = looks.TryGetValue(c, out var l) ? l : 0 });
+            foreach (var c in collectors) d.work.Add(new SWork { n = c.title, robot = c.robot, spec = c.robot ? c.spec.Code : 0, away = c.away, temp = c.temp, team = c.team, area = (int)c.area, duty = (int)c.duty, sal = c.salary, skill = c.skill, wear = c.wear, fix = c.state == Collector.S.Arizali ? 1 : c.state == Collector.S.Bakim ? 2 : 0, look = looks.TryGetValue(c, out var l) ? l : 0 });
             foreach (var c in sorters) d.work.Add(new SWork { n = c.title, sorter = true, sal = c.salary, skill = c.skill, look = looks[c] });
-            File.WriteAllText(SavePath, JsonUtility.ToJson(d));
+            SaveExt(d); try { SaveStore.Write(SavePath, JsonUtility.ToJson(d)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogWarning(e.Message); Toast("Oyun kaydedilemedi: dosyaya yazılamıyor.", true); }
         }
         /// <summary>Sürüm 1 kayıtları (yalnızca gün başı) da açılır.</summary>
         public void Load()
         {
             if (!HasSave) { Toast("Kayıt bulunamadı.", true); return; }
-            var d = JsonUtility.FromJson<SaveData>(File.ReadAllText(SavePath));
-            if (night) NightOut();
+            var d = SaveStore.Read<SaveData>(SavePath); if (d == null || d.day < 1) { Toast("Kayıt dosyası bozuk, açılamadı.", true); return; } Apply(d);
+        }
+        void Apply(SaveData d)
+        {
+            if (night) NightOut(); ShowStudents(true); yearDone = false; LoadExt(d);
             if (d.ver < 3) { int no = 0; foreach (var w in d.work) { if (w.robot || w.sorter) continue; if (no == 0 && w.n == "Hasan Yılmaz") w.n = "Hüseyin"; if (no == 1 && w.n == "Emine Kaya") { w.n = "Ali dayı"; w.look = 12; } if (++no > 1) break; } } // ilk iki görevlinin eski adları
             foreach (var b in bins) Destroy(b.gameObject); bins.Clear(); foreach (var c in collectors) Destroy(c.gameObject); collectors.Clear(); foreach (var c in sorters) Destroy(c.gameObject); sorters.Clear();
             while (litter.Count > 0) RemoveLitter(litter[0]); ClearWeather(); if (educator) Destroy(educator.gameObject); educator = null; looks.Clear(); ledger.Clear();
@@ -384,22 +394,22 @@ namespace SifirAtik
             foreach (var b in d.bins) { var x = Bin.Create((BinKind)b.k, b.z, b.p, b.yaw); x.sorted = b.s; x.mixed = b.m; }
             foreach (var w in d.work)
             {
-                if (w.robot) { var r = AddRobot(w.team, w.spec); r.title = r.name = w.n; r.area = (Area)w.area; r.duty = (Duty)w.duty; }
+                if (w.robot) { var r = AddRobot(w.team, w.spec); r.title = r.name = w.n; r.area = (Area)w.area; r.duty = (Duty)w.duty; r.wear = w.wear; if (w.away) r.SendHome(); else if (w.fix > 0) r.Break(w.fix == 2); }
                 else { var c = new Candidate { name = w.n, skill = w.skill, salary = w.sal, look = w.look }; if (w.sorter) AddSorter(c); else { var a = AddCollector(c); a.area = (Area)w.area; a.duty = (Duty)w.duty; a.temp = w.temp; if (w.away) a.SendHome(); } }
             }
             robotsBuilt = d.built; dayOver = gameOver = false; minute = v2 ? Mathf.Max(d.minute, Data.DayStart) : Data.DayStart; phaseIdx = 0; while (phaseIdx + 1 < Data.Phases.Length && minute >= Data.Phases[phaseIdx + 1].start) phaseIdx++;
-            LoadWeather(d); foreach (var l in d.lit) AddLitter((Waste)l.w, l.z, l.p); rightToday = d.right; wrongToday = d.wrong; litterToday = d.litterN;
-            NewCandidates(); SendPhase(); if (d.night) { night = true; NightIn(); } loads++; Toast($"Kayıt yüklendi: {day}. gün, {Data.Clock(minute)}"); version++;
+            sim.Jump((int)minute); LockCalendar(); LoadWeather(d); foreach (var l in d.lit) AddLitter((Waste)l.w, l.z, l.p); rightToday = d.right; wrongToday = d.wrong; litterToday = d.litterN;
+            NewCandidates(); ShowStudents(!Holiday); SendPhase(); if (d.night) { night = true; NightIn(); } loads++; Toast($"Kayıt yüklendi: {DateText(day)}, {Data.Clock(minute)}"); version++;
         }
         void LoadWeather(SaveData d)
         {   // Hava bilgisi olmayan eski kayıt: yağmur olayı sürüyorsa yağmurla, yoksa yeni bir planla açılır
-            plan.Clear(); nextPlan.Clear(); if (d.wx is { Count: > 0 }) plan.AddRange(d.wx); else if (d.indoor > 0) plan.Add(new WxPart { k = (int)Hava.Yagmur }); else DrawPlan(plan, day);
-            if (d.wxNext is { Count: > 0 }) nextPlan.AddRange(d.wxNext); else DrawPlan(nextPlan, day + 1); snow = d.snow; wet = d.wet; snowPlay = d.snowPlay; loose = d.loose; skyDay = d.skyDay; warned = false; hava = PlanAt(minute); version++;
+            plan.Clear(); nextPlan.Clear(); if (d.wx is { Count: > 0 }) plan.AddRange(d.wx); else if (d.indoor > 0) plan.Add(new WxPart { k = (int)Hava.Yagmur }); else DrawPlan(plan, day); if (d.ver < 4) nextPlan.Clear();
+            if (d.ver >= 4 && d.wxNext is { Count: > 0 }) nextPlan.AddRange(d.wxNext); else DrawPlan(nextPlan, day + 1); snow = d.snow; wet = d.wet; snowPlay = d.snowPlay; loose = d.loose; skyDay = d.skyDay; warned = false; hava = PlanAt(minute); version++;
         }
         static int Get(int[] a, int i) => a != null && i < a.Length ? a[i] : 0;
         /// <summary>Eski kayıtta olmayan ya da daha kısa olan diziyi sıfırla tamamlar.</summary>
         static void Fill<T>(T[] from, T[] to) { Array.Clear(to, 0, to.Length); if (from != null) Array.Copy(from, to, Mathf.Min(from.Length, to.Length)); }
-        public void Restart() { Time.timeScale = 1; UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex); }
+        public void Restart() { Slot = null; Time.timeScale = 1; UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex); }
     }
 
     /// <summary>Satışta gelip atığı alan kamyon.</summary>
@@ -419,7 +429,7 @@ namespace SifirAtik
     /// <summary>Dosyasız, kısa sentez sesler.</summary>
     public static class Sfx
     {
-        static AudioSource src; static AudioClip coin, click, bell;
+        static AudioSource src; static AudioClip coin, click, bell, alarm;
         static AudioClip Tone(float f0, float f1, float len)
         {
             int n = (int)(44100 * len); var d = new float[n];
@@ -436,6 +446,12 @@ namespace SifirAtik
                 bell = AudioClip.Create("zil", n, 1, 44100, false); bell.SetData(d, 0);
             }
             src.PlayOneShot(bell);
+        }
+        /// <summary>Tahliye alarmı: iki tonlu, kısık.</summary>
+        public static void Alarm()
+        {
+            Ready(); if (!alarm) { const int n = 44100 * 6; var d = new float[n]; float ph = 0; for (int i = 0; i < n; i++) { float t = i / 44100f; ph += (t % 1 < .5f ? 720 : 560) / 44100f * 6.283f; d[i] = Mathf.Sin(ph) * .07f * Mathf.Clamp01((6 - t) * 2); } alarm = AudioClip.Create("alarm", n, 1, 44100, false); alarm.SetData(d, 0); }
+            src.PlayOneShot(alarm);
         }
         static void Ready() { if (!src) { src = new GameObject("Ses").AddComponent<AudioSource>(); coin = Tone(880, 1320, .5f); click = Tone(420, 520, .15f); } }
         public static void Play(bool good)

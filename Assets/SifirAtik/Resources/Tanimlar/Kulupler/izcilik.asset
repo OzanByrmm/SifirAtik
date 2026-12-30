@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7868eaeb9de3104f9d1a3b37d861d16, type: 3}
+  m_Name: izcilik
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.ClubSO
+  id: izcilik
+  title: "\u0130zcilik Kul\xFCb\xFC"
+  description: "Arazi temizli\u011Fi, kamp ve zor g\xFCnlerde ilk ko\u015Fan ekip."
+  icon: l -9 -7 0 9 9 -7 -9 -7;l -3 -7 0 0 3 -7
+  order: 0
+  startMembers: 16
+  passiveAfterDays: 15
+  rankXp: 0000000014000000320000005a000000
+  perk: 1
+  perkPower: 9
+  perkText: "Her g\xFCn bah\xE7eden \xE7\xF6p toplar"
+  zoneName: "\xD6n Bah\xE7e"
+  color: {r: 0.30588236, g: 0.54509807, b: 0.24313726, a: 1}
+  rivals:
+  - {fileID: 11400000, guid: baeb01f95a301554785e3e8e4c7c6201, type: 2}
+  goals:
+  - {fileID: 11400000, guid: b0f3eb259eaa8ef45b0ae103526fd9b0, type: 2}
+  - {fileID: 11400000, guid: 6d7143966d13fda43af41e6fbe509023, type: 2}
+  - {fileID: 11400000, guid: b0adc46325b8d3b43a89f73973fbb178, type: 2}

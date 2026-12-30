@@ -59,7 +59,7 @@ namespace SifirAtik
         public const int AdPay = 300, RobotRent = 600; static readonly int[] HallLitter = { 30, 18 };
         public string HallGuest(int i) => Guest[i][hallGuest[i] % 3];
         void NewHalls() { for (int i = 0; i < 2; i++) { hallOn[i] = false; hallPay[i] = Random.value < .5f ? (i == 0 ? 800 : 500) + Random.Range(0, 5) * 100 : 0; hallGuest[i] = Random.Range(0, 3); } }
-        public void RentHall(int i) { if (hallPay[i] == 0 || hallOn[i] || night) return; hallOn[i] = true; Money(hallPay[i], "Kiralama"); Toast($"{HallName[i]} bu akşam için kiralandı: +{Data.TL(hallPay[i])}"); version++; }
+        public void RentHall(int i) { if (hallPay[i] == 0 || hallOn[i] || night) return; if (!gate.CanRun(Contracts.ActionKind.Organize, out var why)) { Toast(why, true); return; } hallOn[i] = true; Money(hallPay[i], "Kiralama"); Toast($"{HallName[i]} bu akşam için kiralandı: +{Data.TL(hallPay[i])}"); version++; }
         void UseHalls()
         {
             for (int i = 0; i < 2; i++) { if (!hallOn[i]) continue; hallOn[i] = false; hallPay[i] = 0; int z = map.Find(i == 0 ? ZoneKind.Spor : ZoneKind.Konferans); for (int n = 0; n < HallLitter[i]; n++) AddLitter((Waste)Random.Range(0, 5), z, map.zones[z].RandomPoint(1.5f)); }

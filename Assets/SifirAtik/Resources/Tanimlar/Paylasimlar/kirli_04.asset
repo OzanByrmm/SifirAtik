@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99ec825c4c2431247b036ff2aae910b2, type: 3}
+  m_Name: kirli_04
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.SocialPostSO
+  id: kirli_04
+  title: kirli
+  description: 
+  icon: 
+  order: 4
+  account: '@burakk11'
+  trigger: kirli
+  weight: 1
+  cooldownDays: 2
+  reputation: -0.5
+  official: 0
+  variants:
+  - "{yer} \xE7\xF6pten g\xF6r\xFCnm\xFCyor. Kutu iki ad\u0131m \xF6tede arkada\u015Flar."
+  - "{yer}: \xF6nce ayakkab\u0131m, sonra \xFCmidim yap\u0131\u015Ft\u0131."

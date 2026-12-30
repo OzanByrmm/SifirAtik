@@ -63,9 +63,9 @@ namespace SifirAtik
         public static readonly Cert[] Certs =
         {
             new Cert{name="Temel Seviye", kg=300, aware=.30f, reward=3000},
-            new Cert{name="Gümüş", kg=1200, aware=.50f, reward=7500},
-            new Cert{name="Altın", kg=3000, aware=.70f, robots=1, reward=15000},
-            new Cert{name="Platin", kg=6000, aware=.85f, robots=3, clean=85, reward=30000},
+            new Cert{name="Gümüş", kg=1500, aware=.50f, reward=7500},
+            new Cert{name="Altın", kg=7000, aware=.70f, robots=1, reward=15000},
+            new Cert{name="Platin", kg=20000, aware=.85f, robots=3, clean=85, reward=30000},
         };
 
         /// <summary>Kutudaki yanlış atık oranına göre partinin fiyat çarpanı. %30 üstünü alıcı kabul etmez.</summary>

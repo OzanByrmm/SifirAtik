@@ -9,8 +9,7 @@ namespace SifirAtik
         int incomeTab;
         void Income()
         {
-            var g = Game.I; string[] n = { "Satış", g.deals.Count > 0 ? $"Sipariş ({g.deals.Count})" : "Sipariş", "Kiralama" }; var top = Row(44, new Color(0, 0, 0, .06f));
-            for (int i = 0; i < 3; i++) { int k = i; bool on = incomeTab == i; var b = Btn(top, n[i], on ? Dark : Clear, on ? Color.white : Soft, () => { incomeTab = k; content.anchoredPosition = Vector2.zero; g.version++; }, 17); At((RectTransform)b.transform, new Vector2(0, .5f), new Vector2(4 + i * 148, 0), new Vector2(148, 36)); }
+            var g = Game.I; string[] n = { "Satış", g.deals.Count > 0 ? $"Sipariş ({g.deals.Count})" : "Sipariş", "Kiralama" }; Tabs2(n, incomeTab, k => incomeTab = k);
             if (incomeTab == 0) Depot(); else if (incomeTab == 1) Deals(); else Rents();
         }
         void Deals()

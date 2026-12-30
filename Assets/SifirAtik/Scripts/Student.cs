@@ -9,7 +9,7 @@ namespace SifirAtik
         /// <summary>Bilgi: hangi kutu olduğunu bilmek. Alışkanlık: üşenmeden kutuya yürümek.</summary>
         public float know, habit;
         public float awareness => (know + habit) / 2;
-        public void Learn(float k, float h) { know = Mathf.Clamp01(know + (1 - know) * k); habit = Mathf.Clamp01(habit + (1 - habit) * h); }
+        public void Learn(float k, float h) { float b = Game.I.LearnBoost * Pace.Learn; k *= b; h *= b; know = Mathf.Clamp01(know + (1 - know) * k); habit = Mathf.Clamp01(habit + (1 - habit) * h); }
         int homeZone, shopZone;
 
         public void Init(int i, int cls, int seatIdx, int home, int shop, float aware)
@@ -81,6 +81,7 @@ namespace SifirAtik
         {
             float r = Random.value; int z;
             bool cold = !Game.I.Inside && !Game.I.snowPlay && Game.I.Season == 1 && Random.value < .6f;
+            if (Random.value < .12f && Game.I.clubs.BusyZone is >= 0 and var bz) { Go(bz, Map.zones[bz].RandomPoint(1.2f), Random.Range(0, 360f)); return; }
             if (Game.I.Inside || cold) r = Game.I.indoor == 2 && r < .6f ? -1 : .72f + Random.value * .28f; // yağmurda kimse, kışın çoğu bahçeye çıkmaz
             if (r < 0) z = Map.Find(ZoneKind.Spor); else
             if (r < .5f) z = Map.zones.FindIndex(a => a.name == "Avlu");
@@ -110,7 +111,7 @@ namespace SifirAtik
                 if (d < da) { da = d; any = b; }
             }
             Bin target = null; bool knows = false;
-            if (deposit || Random.value < .4f + .6f * habit)
+            if (deposit || Random.value < .4f + .6f * habit + (g.moral - 60) * .0015f)
             {   // Doğru kutu uzaktaysa bilen öğrenci çöp kutusunu seçer, bilmeyen en yakındakini kirletir
                 knows = Random.value < .25f + .75f * know + (g.Has(Tech.Etiket) ? .15f : 0);
                 target = knows ? right ? right : trash ? trash : any : any;
@@ -118,7 +119,7 @@ namespace SifirAtik
             if (target)
             {
                 Go(target.zone, target.UsePoint()); yield return Walk();
-                if (target && !target.Full) { int r0 = g.rightToday; bool sorted = target.Put(w, knows); g.LeagueThrow(classNo, g.rightToday > r0); if (sorted) habit = Mathf.Clamp01(habit + (1 - habit) * (g.Has(Tech.Yaris) ? .009f : .003f)); yield return new WaitForSeconds(.5f); yield break; }
+                if (target && !target.Full) { int r0 = g.rightToday; bool sorted = target.Put(w, knows); g.LeagueThrow(classNo, g.rightToday > r0); if (sorted) habit = Mathf.Clamp01(habit + (1 - habit) * Pace.Learn * (g.Has(Tech.Yaris) ? .009f : .003f)); yield return new WaitForSeconds(.5f); yield break; }
             }
             g.LeagueThrow(classNo, false); var z = Map.zones[zone]; var p = transform.position + new Vector3(Random.Range(-.7f, .7f), 0, Random.Range(-.7f, .7f));
             Game.I.AddLitter(w, zone, z.Clamp(p, .3f));

@@ -14,7 +14,7 @@ namespace SifirAtik
 
         RectTransform Picker(RectTransform p, Func<string> f, Action<RectTransform> openList)
         {
-            RectTransform r = null; r = (RectTransform)Btn(p, "", Data.Hex("DCE9D3"), Ink, () => openList(r), 16).transform; var t = r.GetComponentInChildren<Text>(); t.alignment = TextAnchor.MiddleLeft; Fill(t.rectTransform, 12, 0, 28); Bind(() => t.text = f());
+            RectTransform r = null; r = (RectTransform)Btn(p, "", Data.Hex("DCE9D3"), Ink, () => openList(r), 16).transform; var t = r.GetComponentInChildren<Label>(); t.Anchor = TextAnchor.MiddleLeft; Fill(t.rectTransform, 12, 0, 28); Bind(() => t.text = f());
             var a = New("Ok", r); At(a, new Vector2(1, .5f), new Vector2(-10, 0), new Vector2(14, 10)); a.gameObject.AddComponent<ArrowGraphic>().raycastTarget = false; a.GetComponent<ArrowGraphic>().color = Soft; return r;
         }
         void Drop(RectTransform from, float w, string title, List<Choice> list)
@@ -26,7 +26,7 @@ namespace SifirAtik
             for (int i = 0; i < list.Count; i++)
             {
                 var o = list[i]; var b = Btn(box, o.text, o.on ? Lime : Mid, o.on ? Dark : Color.white, () => { CloseDrop(); o.pick(); refresh = 0; }, 18); b.interactable = o.can; var r = At((RectTransform)b.transform, new Vector2(.5f, 1), new Vector2(0, -38 - i * rowH), new Vector2(w - 16, rowH - 3));
-                var t = r.GetComponentInChildren<Text>(); t.alignment = TextAnchor.MiddleLeft; Fill(t.rectTransform, 12); Fill(Txt(r, o.note, 15, o.on ? Dark : new Color(1, 1, 1, .72f), TextAnchor.MiddleRight).rectTransform, 0, 0, 12); if (o.hover != null) r.gameObject.AddComponent<RowHover>().On = o.hover;
+                var t = r.GetComponentInChildren<Label>(); t.Anchor = TextAnchor.MiddleLeft; Fill(t.rectTransform, 12); Fill(Txt(r, o.note, 15, o.on ? Dark : new Color(1, 1, 1, .72f), TextAnchor.MiddleRight).rectTransform, 0, 0, 12); if (o.hover != null) r.gameObject.AddComponent<RowHover>().On = o.hover;
             }
         }
         void CloseDrop() { Outline(null); if (drop) { Destroy(drop.gameObject); if (Game.I.map.View != dropView) Game.I.map.SetView(dropView); } drop = null; }

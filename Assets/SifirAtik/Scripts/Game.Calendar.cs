@@ -1,42 +1,41 @@
 using System;
+using SifirAtik.Contracts;
 using UnityEngine;
 
 namespace SifirAtik
 {
-    public class SpecialDay { public int day; public string name, text; public float waste = 1; public int money, ev = -1; }
-
-    /// <summary>24 günlük okul yılı: dört mevsim ve günü belli özel günler.</summary>
+    /// <summary>100 okul günlük yıl: Eylül'den Haziran'a on ay, iki dönem, dört mevsim. Günler Resources/Tanimlar/Takvim içinde.</summary>
     public partial class Game
     {
-        public const int YearLen = 24; public static readonly string[] SeasonName = { "Sonbahar", "Kış", "İlkbahar", "Yaz" };
-        public static readonly SpecialDay[] Specials =
-        {
-            new() { day = 4, name = "Kermes", text = "Kermes günü! Çok çöp çıkacak ama okula para girecek.", waste = 1.6f, money = 1500 },
-            new() { day = 8, name = "Yerli Malı Haftası", text = "Yerli Malı Haftası: herkes evden yiyecek getirdi, organik atık artacak.", waste = 1.3f },
-            new() { day = 11, name = "Sınav haftası", text = "Sınav haftası: dolaplar kâğıt dolu.", ev = EvSinav },
-            new() { day = 15, name = "23 Nisan Şenliği", text = "23 Nisan Şenliği! Bahçe kalabalık olacak.", waste = 1.5f, money = 800 },
-            new() { day = 18, name = "Robot Yarışması", text = "Robot Yarışması günü! Takımlar hazırlanıyor.", ev = EvYarisma },
-            new() { day = 21, name = "Dünya Çevre Günü", text = "Dünya Çevre Günü: bugün bütün eğitimler yarı fiyatına." },
-            new() { day = 24, name = "Mezuniyet", text = "Mezuniyet töreni! Yılın en kalabalık günü.", waste = 1.7f, money = 2000 },
-        };
-        public int YearDay => (day - 1) % YearLen + 1; public int Year => (day - 1) / YearLen + 1; public int Season => (YearDay - 1) / 6;
-        public SpecialDay Special => Array.Find(Specials, s => s.day == YearDay);
+        public const int YearLen = 100, MonthLen = 10; public static readonly string[] SeasonName = { "Sonbahar", "Kış", "İlkbahar", "Yaz" }, MonthName = { "Eylül", "Ekim", "Kasım", "Aralık", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran" };
+        public static int YearDayOf(int d) => (d - 1) % YearLen + 1; public static int MonthOf(int d) => (d - 1) % YearLen / MonthLen;
+        static int SeasonOf(int d) => MonthOf(d) switch { < 3 => 0, < 6 => 1, < 9 => 2, _ => 3 };
+        public int YearDay => YearDayOf(day); public int Year => (day - 1) / YearLen + 1; public int Month => MonthOf(day); public int Season => SeasonOf(day); public int Term => YearDay <= 50 ? 1 : 2;
+        /// <summary>"12 Ekim" gibi gerçek takvim günü: her ay on okul günüyle temsil edilir.</summary>
+        public static string DateText(int d) => $"{DayOfMonth(d)} {MonthName[MonthOf(d)]}";
+        public static int DayOfMonth(int d) { var s = On(YearDayOf(d)); return s && s.monthDay > 0 ? s.monthDay : (d - 1) % MonthLen * 3 + 1; }
+        public static CalendarEventSO On(int yearDay) { foreach (var x in Catalog.Days) if (x.Covers(yearDay)) return x; return null; }
+        CalendarEventSO special; int specialDay = -1; public CalendarEventSO Special { get { if (specialDay != day) { specialDay = day; special = On(YearDay); } return special; } }
+        public bool Holiday => Special && Special.holiday; bool Is(string id) => Special && Special.id == id;
         /// <summary>Bugünden sonraki ilk özel gün ve kaç gün kaldığı.</summary>
-        public (SpecialDay d, int left) NextSpecial(int skip = 0)
+        public (CalendarEventSO d, int left) NextSpecial(int skip = 0)
         {
-            int i = Array.FindIndex(Specials, s => s.day > YearDay); int k = (i < 0 ? Specials.Length : i) + skip; var d = Specials[k % Specials.Length]; return (d, d.day - YearDay + k / Specials.Length * YearLen);
+            CalendarEventSO prev = Special; for (int i = 1; i <= YearLen * 2; i++) { var s = On(YearDayOf(day + i)); if (!s || s == prev) { prev = s; continue; } prev = s; if (skip-- == 0) return (s, i); } return (null, 0);
         }
+        void LockCalendar() { if (Special && Special.locks != ActionKind.None) gate.Lock(ActionGate.Takvim, Special.locks, Special.title + " nedeniyle bugün yapılamaz"); else gate.Unlock(ActionGate.Takvim); }
+        void ShowStudents(bool on) { foreach (var s in students) { if (s.gameObject.activeSelf == on) continue; if (!on) { Deselect(s); s.StopAllCoroutines(); s.attending = false; } s.gameObject.SetActive(on); } }
         void CalendarMorning()
         {
-            float r = UnityEngine.Random.value; wasteMul = priceMul = 1; var s = Special; eventText = s != null ? s.text : Plain; if (s != null) wasteMul = s.waste;
-            else if (r < .14f) { priceMul = 1.3f; eventText = "Geri dönüşüm fabrikası alımda: fiyatlar yüksek!"; }
-            else if (r < .24f) { priceMul = .8f; eventText = "Hurda piyasası düştü. İstersen satışı beklet."; }
-            else if (YearDay % 6 == 1) eventText = Season switch { 0 => "Yeni öğretim yılı başladı. Yapraklar sararıyor.", 1 => "Kış geldi: öğrenciler içeride kalıyor, sıcak içecek bardakları artıyor.", 2 => "İlkbahar geldi, bahçe yeniden canlandı.", _ => "Yaz geldi: su şişeleri artacak." };
+            LockCalendar(); float r = UnityEngine.Random.value; wasteMul = priceMul = 1; var s = Special; eventText = s ? s.description : Plain; if (s) wasteMul = s.waste;
+            else if (r < .10f) { priceMul = 1.3f; eventText = "Geri dönüşüm fabrikası alımda: fiyatlar yüksek!"; }
+            else if (r < .17f) { priceMul = .8f; eventText = "Hurda piyasası düştü. İstersen satışı beklet."; }
+            else if (YearDay % 30 == 1 && YearDay < 92 || YearDay == 91) eventText = Season switch { 0 => "Yeni öğretim yılı başladı. Yapraklar sararıyor.", 1 => "Kış geldi: öğrenciler içeride kalıyor, sıcak içecek bardakları artıyor.", 2 => "İlkbahar geldi, bahçe yeniden canlandı.", _ => "Yaz geldi: su şişeleri artacak." };
+            foreach (var x in Catalog.Days) if (x.noticeDays > 0 && x.day - YearDay == x.noticeDays) Toast($"{x.noticeDays} gün sonra: {x.title}");
             if (YearDay == 1 && day > 1) Graduate();
         }
-        public int TrainingCost(int i) => Special?.name == "Dünya Çevre Günü" ? Data.Trainings[i].cost / 2 : Data.Trainings[i].cost;
+        public int TrainingCost(int i) => Is("cevre_gunu") ? Data.Trainings[i].cost / 2 : Data.Trainings[i].cost;
         /// <summary>Mevsimin öne çıkan atığı; -1 ise normal dağılım.</summary>
-        public int SeasonWaste() { float r = UnityEngine.Random.value; if (YearDay == 8) return r < .5f ? (int)Waste.Organik : -1; return Season switch { 1 => r < .16f ? (int)Waste.Genel : -1, 3 => r < .25f ? (int)Waste.Plastik : -1, _ => -1 }; }
+        public int SeasonWaste() { float r = UnityEngine.Random.value; if (Is("yerli_mali")) return r < .5f ? (int)Waste.Organik : -1; if (hava == Hava.SicakDalga) return r < .4f ? (int)Waste.Plastik : -1; return Season switch { 1 => r < .16f ? (int)Waste.Genel : -1, 3 => r < .25f ? (int)Waste.Plastik : -1, _ => -1 }; }
 
         bool yearDue;
         /// <summary>Sınıflar bir üst sınıfa geçer, 12'ler mezun olur, 9'lara okulu tanımayan öğrenciler gelir.</summary>

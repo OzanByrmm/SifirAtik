@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d0f691edef82314b9803edb5a9ffc4c, type: 3}
+  m_Name: yagmur
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.HazardSO
+  id: yagmur
+  title: "Ya\u011Fmur"
+  description: 
+  icon: 
+  order: 0
+  monthWeight:
+  - 14
+  - 20
+  - 22
+  - 14
+  - 8
+  - 10
+  - 20
+  - 24
+  - 16
+  - 6
+  durationMinutes: {x: 120, y: 260}
+  cooldownDays: 2
+  skyId: 3
+  severe: 0
+  hidden: 0

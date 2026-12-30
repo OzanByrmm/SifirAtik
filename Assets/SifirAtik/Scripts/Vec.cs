@@ -69,24 +69,26 @@ namespace SifirAtik
     [RequireComponent(typeof(CanvasRenderer))]
     public class TreeGraphic : MaskableGraphic
     {
-        public static readonly Vector2 Size = new(1724, 860), Root = new(64, 430); public const float RootR = 44, NodeR = 34;
+        public static readonly Vector2 Size = new(1724, 1032), Root = new(64, 516); public const float RootR = 44, NodeR = 34;
         /// <summary>Çizginin düğümden çıktığı yer: yazının sağ kenarı.</summary>
         public readonly float[] outX = new float[Tech.All.Length];
-        public static float LaneY(int branch) => 774 - branch * 172;
+        public static float LaneY(int branch) => 946 - branch * 172;
+        /// <summary>Düğüm konumu: alttaki "Okulun Odağı" şeridi için bütün ağaç bir şerit yukarı kayar.</summary>
+        public static Vector2 At(int t) => Tech.All[t].pos + new Vector2(0, 172);
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear(); if (!Game.I) return; var g = Game.I;
-            for (int b = 0; b < 5; b++) { var c = Color.Lerp(Tech.BranchColor[b], Data.Hex("F4EFE1"), .945f); Vec.Strip(vh, new[] { new Vector2(160, LaneY(b)), new Vector2(1718, LaneY(b)) }, _ => 80, c, c); }
+            for (int b = 0; b < 6; b++) { var c = Color.Lerp(Tech.BranchColor[b], Data.Hex("F4EFE1"), .945f); Vec.Strip(vh, new[] { new Vector2(160, LaneY(b)), new Vector2(1718, LaneY(b)) }, _ => 80, c, c); }
             // Önce kilitli, sonra açık çizgiler: renkli yol hep üstte kalır
             for (int pass = 0; pass < 2; pass++)
                 for (int i = 0; i < Tech.All.Length; i++)
                 {
                     var n = Tech.All[i]; if (n.all.Length + n.any.Length == 0) { Link(vh, Root + new Vector2(RootR, 0), i, true, pass); continue; }
-                    foreach (int p in n.all) Link(vh, new Vector2(outX[p], Tech.All[p].pos.y), i, g.Has(p), pass); foreach (int p in n.any) Link(vh, new Vector2(outX[p], Tech.All[p].pos.y), i, g.Has(p), pass);
+                    foreach (int p in n.all) Link(vh, new Vector2(outX[p], At(p).y), i, g.Has(p), pass); foreach (int p in n.any) Link(vh, new Vector2(outX[p], At(p).y), i, g.Has(p), pass);
                 }
             for (int i = 0; i < Tech.All.Length; i++) if (Tech.All[i].excl > i)
                 {
-                    var a = Tech.All[i].pos; var b = Tech.All[Tech.All[i].excl].pos; float top = Mathf.Max(a.y, b.y) - NodeR - 3, bot = Mathf.Min(a.y, b.y) + NodeR + 3; var c = Data.Hex("CC4437");
+                    var a = At(i); var b = At(Tech.All[i].excl); float top = Mathf.Max(a.y, b.y) - NodeR - 3, bot = Mathf.Min(a.y, b.y) + NodeR + 3; var c = Data.Hex("CC4437");
                     if (g.State(i) == TechState.Kapandi || g.State(Tech.All[i].excl) == TechState.Kapandi) c = Color.Lerp(c, Data.Hex("F4EFE1"), .6f);
                     for (float y = top; y > bot; y -= 8) Vec.Line(vh, new Vector2(a.x, y), new Vector2(a.x, Mathf.Max(bot, y - 4.5f)), 3.5f, c);
                 }
@@ -94,7 +96,7 @@ namespace SifirAtik
         static void Link(VertexHelper vh, Vector2 a, int to, bool srcDone, int pass)
         {
             var st = Game.I.State(to); bool done = st == TechState.Tamam && srcDone, open = srcDone && st is TechState.Acik or TechState.Suruyor or TechState.Sirada; if ((done || open ? 1 : 0) != pass) return;
-            var b = Tech.All[to].pos - new Vector2(NodeR, 0); float h = Mathf.Max(14, (b.x - a.x) * .5f); var col = Tech.BranchColor[Tech.All[to].branch]; var c = done ? col : open ? Color.Lerp(col, Color.white, .45f) : Data.Hex("C9C2B2");
+            var b = At(to) - new Vector2(NodeR, 0); float h = Mathf.Max(14, (b.x - a.x) * .5f); var col = Tech.BranchColor[Tech.All[to].branch]; var c = done ? col : open ? Color.Lerp(col, Color.white, .45f) : Data.Hex("C9C2B2");
             float w = done ? 3 : 2; Vec.Strip(vh, Vec.Curve(a, a + new Vector2(h, 0), b - new Vector2(h, 0), b, 30), _ => w, c, c);
         }
     }

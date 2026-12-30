@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf4cfdf9765a5d44d8d28ee7ea2af8ea, type: 3}
+  m_Name: izci_sahil
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.ClubGoalSO
+  id: izci_sahil
+  title: "Sahil temizli\u011Fi"
+  description: "\u0130l\xE7enin sahilini bir g\xFCnde temizlemek."
+  icon: 
+  order: 2
+  openDay: 74
+  dueDay: 79
+  resultDay: 82
+  cost: 1100
+  minRank: 0
+  baseChance: 0.7
+  travel: 1
+  needsRobot: 0
+  success:
+    money: 1500
+    reputation: 8
+    xp: 26
+    days: 1
+    morale: 6
+    waste: 1
+    research: 1
+    text: "Sahil haberlere \xE7\u0131kt\u0131."
+  failure:
+    money: 0
+    reputation: 0
+    xp: 8
+    days: 1
+    morale: -1
+    waste: 1
+    research: 1
+    text: "R\xFCzg\xE2r toplad\u0131klar\u0131n\u0131 geri getirdi."

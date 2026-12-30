@@ -1,0 +1,6 @@
+{
+    "name": "SifirAtik.Contracts",
+    "rootNamespace": "SifirAtik.Contracts",
+    "references": [],
+    "autoReferenced": true
+}

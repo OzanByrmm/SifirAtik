@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf4cfdf9765a5d44d8d28ee7ea2af8ea, type: 3}
+  m_Name: izci_kis
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.ClubGoalSO
+  id: izci_kis
+  title: "K\u0131\u015F kamp\u0131"
+  description: "Yar\u0131y\u0131l tatilinde kar kamp\u0131."
+  icon: 
+  order: 1
+  openDay: 43
+  dueDay: 47
+  resultDay: 51
+  cost: 1500
+  minRank: 1
+  baseChance: 0.65
+  travel: 1
+  needsRobot: 0
+  success:
+    money: 0
+    reputation: 6
+    xp: 24
+    days: 1
+    morale: 7
+    waste: 1
+    research: 1
+    text: "Karda iz s\xFCrd\xFCler, iz b\u0131rakmad\u0131lar."
+  failure:
+    money: 0
+    reputation: 0
+    xp: 8
+    days: 1
+    morale: 0
+    waste: 1
+    research: 1
+    text: "Tipi yolu kapatt\u0131, kamp okulda yap\u0131ld\u0131."

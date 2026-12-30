@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf4cfdf9765a5d44d8d28ee7ea2af8ea, type: 3}
+  m_Name: tiyatro_gala
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.ClubGoalSO
+  id: tiyatro_gala
+  title: "Bahar galas\u0131"
+  description: "\u0130l\xE7e protokol\xFC \xF6n s\u0131rada."
+  icon: 
+  order: 12
+  openDay: 62
+  dueDay: 69
+  resultDay: 76
+  cost: 2200
+  minRank: 1
+  baseChance: 0.5
+  travel: 0
+  needsRobot: 0
+  success:
+    money: 4000
+    reputation: 11
+    xp: 32
+    days: 1
+    morale: 7
+    waste: 1.2
+    research: 1
+    text: "Belediye oyunu il\xE7e turnesine ald\u0131."
+  failure:
+    money: 0
+    reputation: 2
+    xp: 12
+    days: 1
+    morale: 0
+    waste: 1.1
+    research: 1
+    text: Elektrikler kesildi, oyun mumla bitti.

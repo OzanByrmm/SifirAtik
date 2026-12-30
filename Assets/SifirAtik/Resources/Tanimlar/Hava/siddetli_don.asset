@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d0f691edef82314b9803edb5a9ffc4c, type: 3}
+  m_Name: siddetli_don
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.HazardSO
+  id: siddetli_don
+  title: "\u015Eiddetli don"
+  description: 
+  icon: 
+  order: 10
+  monthWeight:
+  - 0
+  - 0
+  - 0
+  - 3
+  - 6
+  - 5
+  - 0
+  - 0
+  - 0
+  - 0
+  durationMinutes: {x: 180, y: 300}
+  cooldownDays: 20
+  skyId: 11
+  severe: 1
+  hidden: 0

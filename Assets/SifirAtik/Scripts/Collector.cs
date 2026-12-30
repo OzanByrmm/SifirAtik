@@ -6,14 +6,16 @@ namespace SifirAtik
     /// <summary>Temizlik görevlisi veya temizlik robotu.</summary>
     public class Collector : Agent
     {
-        public enum S { Bos, CopeGidiyor, Topluyor, KutuyaGidiyor, Bosaltiyor, MerkezeGidiyor, Sarj }
+        public enum S { Bos, CopeGidiyor, Topluyor, KutuyaGidiyor, Bosaltiyor, MerkezeGidiyor, Sarj, Bakim, Arizali }
         public string title; public bool robot; public int team; public float salary, skill = 1; public Area area; public Duty duty;
         public S state; public float battery = 1; public int collected; public bool away, temp; public RobotSpec spec;
+        /// <summary>Robotun yıpranması 0-1. 0,55'ten sonra her an bozulabilir.</summary>
+        public float wear; public const float Risky = .55f; public const int CareCost = 250, FixCost = 700; float wearTick;
         public readonly List<object> orders = new();
         readonly int[] mixed = new int[Data.WasteCount], sorted = new int[Data.WasteCount]; readonly float[] value = new float[Data.WasteCount]; // value: ayrılmış atığın kg x fiyat çarpanı toplamı
-        Litter litter; Bin bin; float timer; GameObject bag;
+        Litter litter; Bin bin; public float timer; GameObject bag;
         public int Load { get { int s = 0; for (int i = 0; i < Data.WasteCount; i++) s += mixed[i] + sorted[i]; return s; } }
-        public int Cap => robot ? spec.Cap : Mathf.RoundToInt(28 * skill * (Game.I.Has(Tech.Cekcek) ? 1.6f : 1));
+        public int Cap => robot ? spec.Cap : Mathf.RoundToInt(28 * skill * (Game.I.Has(Tech.Cekcek) ? 1.6f : 1) * (Game.I.Has(Tech.Saha) ? 1.25f : 1));
         protected override bool Working => state == S.Topluyor || state == S.Bosaltiyor;
 
         public void Init(string t, bool isRobot, int tm, float sal, float sk, Vector3 p, int z, int look)
@@ -25,7 +27,7 @@ namespace SifirAtik
         public string StateText => away ? robot ? "Kirada, yarın dönecek" : "İzinli, yarın dönecek" : !robot && Game.I.night ? "Evinde, sabah gelecek" : robot && state == S.Bos && !CanWork(area) ? "Merdiven çıkamıyor" : state switch
         {
             S.Bos => !robot && Game.I.bags <= 0 ? "Çöp poşeti bekliyor!" : !Arrived ? "Bölgesine gidiyor" : area == Area.Tumu ? "Görev bekliyor" : "Bölgesinde bekliyor", S.CopeGidiyor => "Çöpe gidiyor", S.Topluyor => "Topluyor",
-            S.KutuyaGidiyor => "Kutuya gidiyor", S.Bosaltiyor => "Kutuyu boşaltıyor", S.MerkezeGidiyor => "Atık merkezine taşıyor", _ => "Şarj oluyor"
+            S.KutuyaGidiyor => "Kutuya gidiyor", S.Bosaltiyor => "Kutuyu boşaltıyor", S.MerkezeGidiyor => "Atık merkezine taşıyor", S.Arizali => "Arızalı, tamir bekliyor", S.Bakim => Arrived ? "Atölyede bakımda" : "Atölyeye gidiyor", _ => "Şarj oluyor"
         };
         /// <summary>Merdiven Paleti araştırılmadan robot zemin katta ve bahçede kalır.</summary>
         public bool CanReach(int z) => !robot || Map.zones[z].floor <= 0 || Game.I.Has(Tech.Palet);
@@ -42,17 +44,31 @@ namespace SifirAtik
         /// <summary>Gece ya da izin: elindekini bırakır ve görünmez olur.</summary>
         public void GoHome()
         {
-            DropInto(Game.I); Release(); orders.Clear(); state = S.Bos; timer = 0; posted = false; if (Interaction.I && ReferenceEquals(Interaction.I.selected, this)) Interaction.I.Select(null);
+            DropInto(Game.I); Release(); orders.Clear(); if (state is not (S.Arizali or S.Bakim)) state = S.Bos; timer = 0; posted = false; if (Interaction.I && ReferenceEquals(Interaction.I.selected, this)) Interaction.I.Select(null);
             Place(Map.Find(ZoneKind.AtikMerkezi), Map.dropSpot + new Vector3(-2, 0, 0)); gameObject.SetActive(false);
+        }
+        /// <summary>Arıza: olduğu yerde durur. toShop: tamir ödendi, atölyeye gider.</summary>
+        public void Break(bool toShop) { if (!robot) return; Release(); orders.Clear(); if (toShop) { state = S.Bakim; timer = 90; int lab = Map.All(ZoneKind.RobotLab)[team]; Go(lab, Map.zones[lab].Center - Vector3.forward * 4); return; } state = S.Arizali; Go(zone, transform.position); Game.I.version++; }
+        public bool NeedsCare => robot && !away && (state == S.Arizali || state != S.Bakim && wear > .3f);
+        public int CarePrice => Mathf.RoundToInt((state == S.Arizali ? FixCost : CareCost) * (Game.I.Has(Tech.Onarim) ? .5f : 1) * (1 - Mathf.Min(.5f, Game.I.clubs.Perk(Contracts.ClubPerk.RobotBakimi))));
+        /// <summary>Bakım ya da tamir: robot atölyeye gider, 90 dakika sonra yenilenmiş döner.</summary>
+        public bool Service() { if (!NeedsCare || !Game.I.Pay(CarePrice, "Robot tamiri")) return false; DropInto(Game.I); Break(true); Game.I.version++; return true; }
+        /// <summary>Yıpranma her oyun dakikasında bir işler; soğuk ve zorlu parçalar hızlandırır.</summary>
+        void TickWear()
+        {
+            wearTick += Time.deltaTime; if (wearTick < 1) return; wearTick -= 1; if (state is S.Bos or S.Sarj) return; var g = Game.I;
+            wear = Mathf.Min(1, wear + .00034f * spec.Wear * (g.Has(Tech.OnBakim) ? .5f : 1) * (g.hava == Hava.SiddetliDon ? 2 : 1)); if (wear < Risky) return;
+            if (g.Has(Tech.OnBakim) && g.money > CarePrice + 1000 && state != S.MerkezeGidiyor) { Service(); return; }
+            if (Random.value < (wear - Risky) * .012f) { DropInto(g); Break(false); g.Toast($"{title} arızalandı. Robotik panelinden tamir ettir.", true); g.bus.Publish(new Contracts.RobotBroke(title, zone)); }
         }
         public void Return() { away = false; gameObject.SetActive(true); }
 
         protected override void Update()
         {
-            speed = robot ? (Game.I.Has(Tech.Motor) ? 7.5f : 5f) * spec.Speed * Game.I.RobotBoost : (4.4f + 1.5f * skill) * (Game.I.Has(Tech.Rota) ? 1.25f : 1) * Game.I.WorkerBoost;
+            speed = robot ? (Game.I.Has(Tech.Motor) ? 7.5f : 5f) * spec.Speed * Game.I.RobotBoost * (Game.I.Has(Tech.Otomasyon) ? 1.2f : 1) * (Game.I.Has(Tech.Filo) ? 1.25f : 1) * (wear > Risky ? .8f : 1) : (4.4f + 1.5f * skill) * (Game.I.Has(Tech.Rota) ? 1.25f : 1) * Game.I.WorkerBoost * (Game.I.Has(Tech.Saha) ? 1.2f : 1) * (Game.I.Has(Tech.Usta) ? 1.15f : 1) * (Game.I.hava == Hava.Don && Map.zones[zone].Outdoor ? .85f : 1);
             base.Update(); timer -= Time.deltaTime;
             if (bag) bag.transform.localScale = Vector3.one * (Load == 0 ? 0 : .7f + .6f * Mathf.Clamp01((float)Load / Cap));
-            if (robot && state != S.Sarj) battery -= Time.deltaTime / (Game.I.Has(Tech.Batarya) ? 480 : 240) / spec.Charge;
+            if (robot) TickWear(); if (robot && state is not (S.Sarj or S.Bakim or S.Arizali)) battery -= (Game.I.hava == Hava.SiddetliDon ? 1.6f : 1) * Time.deltaTime / (Game.I.Has(Tech.Batarya) ? 480 : 240) / spec.Charge;
             switch (state)
             {
                 case S.Bos: if (timer <= 0) { timer = .5f; Think(); } break;
@@ -70,7 +86,7 @@ namespace SifirAtik
                     litter = null; if (Load >= Cap) Deliver(); else { state = S.Bos; timer = 0; }
                     break;
                 case S.KutuyaGidiyor:
-                    if (!bin) { state = S.Bos; timer = 0; } else if (Arrived) { state = S.Bosaltiyor; timer = (Game.I.Has(Tech.SifirTasma) ? .5f : 2) / skill / (robot && spec.mouth == 2 ? 3 : 1); }
+                    if (!bin) { state = S.Bos; timer = 0; } else if (Arrived) { state = S.Bosaltiyor; timer = (Game.I.Has(Tech.SifirTasma) ? .5f : 2) / skill / (!robot && Game.I.Has(Tech.Vardiya) ? 2 : 1) / (robot && spec.mouth == 2 ? 3 : 1); }
                     break;
                 case S.Bosaltiyor:
                     if (timer > 0) break;
@@ -95,14 +111,16 @@ namespace SifirAtik
                     else { state = S.Bos; timer = 0; }
                     break;
                 case S.Sarj:
-                    if (Arrived) battery += Time.deltaTime / 40;
+                    if (Arrived) battery += Time.deltaTime / (Game.I.Has(Tech.Filo) ? 20 : 40);
                     if (battery >= 1) { battery = 1; state = S.Bos; }
                     break;
+                case S.Bakim:
+                    if (!Arrived) { timer = 90; break; } if (timer > 0) break; wear = 0; battery = 1; state = S.Bos; timer = 0; Game.I.Toast($"{title} bakımdan çıktı."); Game.I.version++; break;
             }
         }
         void PickUp(Litter l)
         {
-            if (robot && Game.I.Has(Tech.Goruntu)) { sorted[(int)l.type]++; value[(int)l.type]++; } else mixed[(int)l.type]++;
+            if (robot && Random.value < (Game.I.Has(Tech.Goruntu) ? .7f : 0) + spec.Sort) { sorted[(int)l.type]++; value[(int)l.type]++; } else mixed[(int)l.type]++;
             collected++; Game.I.stat.picked++; if (robot) Game.I.stat.robotPicked++; Game.I.RemoveLitter(l);
         }
         /// <summary>Taşınan her şeyi depoya aktarır (teslimat ve kayıt aynı yolu kullanır).</summary>
@@ -166,7 +184,7 @@ namespace SifirAtik
     /// <summary>Atık merkezinde karışık çöpü türlerine ayıran çalışan.</summary>
     public class Sorter : Agent
     {
-        public string title; public float salary, skill = 1; public int sortedCount; float timer;
+        public string title; public float salary, skill = 1; public int sortedCount; public float timer;
         bool busy; protected override bool Working => busy;
         public void Init(string t, float sal, float sk, int spot, int look)
         {

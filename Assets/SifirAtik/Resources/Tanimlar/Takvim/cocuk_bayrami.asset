@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29fc8b0b0ed73b646a35e58f288a953e, type: 3}
+  m_Name: cocuk_bayrami
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.CalendarEventSO
+  id: cocuk_bayrami
+  title: 23 Nisan
+  description: "23 Nisan Ulusal Egemenlik ve \xC7ocuk Bayram\u0131 kutlu olsun! Bug\xFCn
+    okul tatil."
+  icon: 
+  order: 78
+  day: 78
+  length: 1
+  noticeDays: 2
+  money: 0
+  eventId: -1
+  monthDay: 23
+  waste: 1
+  holiday: 1
+  irreversible: 0
+  locks: 0

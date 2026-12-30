@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7868eaeb9de3104f9d1a3b37d861d16, type: 3}
+  m_Name: cevre
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.ClubSO
+  id: cevre
+  title: "\xC7evre ve S\u0131f\u0131r At\u0131k Kul\xFCb\xFC"
+  description: "Kutular\u0131n ba\u015F\u0131nda bekleyen, soran, anlatan ekip."
+  icon: p 0 9 7 2 5 -6 0 -9 -5 -6 -7 2;l 0 -9 0 5
+  order: 1
+  startMembers: 18
+  passiveAfterDays: 15
+  rankXp: 0000000014000000320000005a000000
+  perk: 2
+  perkPower: 0.004
+  perkText: "Al\u0131\u015Fkanl\u0131k her g\xFCn biraz artar"
+  zoneName: "Giri\u015F Hol\xFC"
+  color: {r: 0.18039216, g: 0.49019608, b: 0.30980393, a: 1}
+  rivals: []
+  goals:
+  - {fileID: 11400000, guid: 48f33e9fa0c565244a152f322256d80b, type: 2}
+  - {fileID: 11400000, guid: e35752c28e57a504abcb5ea264639d23, type: 2}

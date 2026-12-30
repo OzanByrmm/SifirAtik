@@ -12,7 +12,7 @@ namespace SifirAtik
         {
             while (toasts.childCount >= 3) DestroyImmediate(toasts.GetChild(0).gameObject);
             var slot = New("Bildirim", toasts); var le = slot.gameObject.AddComponent<LayoutElement>(); var card = Box(slot, Cream, "Kart", false); Lift(card, .22f, 4);
-            var t = Txt(card, s, 18, Ink); float w = Mathf.Min(t.preferredWidth + 2, 500), h = Tall(t, w); Fill(t.rectTransform, 52, 0, 0); At(card, new Vector2(.5f, 1), Vector2.zero, new Vector2(w + 74, Mathf.Max(46, h + 22))); t.rectTransform.offsetMax = new Vector2(-18, 0);
+            var t = Txt(card, s, 18, Ink); float w = Mathf.Min(t.GetPreferredValues(s, 9999, 0).x + 4, 500), h = Tall(t, w); Fill(t.rectTransform, 52, 0, 0); At(card, new Vector2(.5f, 1), Vector2.zero, new Vector2(w + 74, Mathf.Max(46, h + 22))); t.rectTransform.offsetMax = new Vector2(-18, 0);
             var dot = Icon(card, "c 0 0 11", 26, warn ? Red : Good); At(dot.rectTransform, new Vector2(0, .5f), new Vector2(14, 0), Vector2.one * 26); Icon(dot.transform, warn ? IconWarn : IconOk, 17, Color.white);
             var c = slot.gameObject.AddComponent<ToastCard>(); c.card = card; c.slot = le; c.height = card.sizeDelta.y; c.life = 3.2f + s.Length * .025f; c.Step(0);
         }

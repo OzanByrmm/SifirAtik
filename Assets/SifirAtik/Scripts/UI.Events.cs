@@ -36,7 +36,7 @@ namespace SifirAtik
         void BuildEffects()
         {
             var card = At(Box(root, Cream, "Etkiler"), new Vector2(0, 1), new Vector2(14, -160), new Vector2(392, 40)); var t = Txt(card, "", 16, Soft); Fill(t.rectTransform, 20, 0, 12);
-            Bind(() => { var g = Game.I; string s = g.Inside ? (g.Wet ? "Hava " + Game.HavaName[(int)g.hava] : "Kar") + ": teneffüsler içeride" : ""; int n = s == "" ? 0 : 1; foreach (var f in g.effects) { s += (n++ > 0 ? "\n" : "") + EffectText(f); } card.gameObject.SetActive(n > 0); t.text = s; card.sizeDelta = new Vector2(392, 18 + n * 23); card.anchoredPosition = new Vector2(14, effectTop); });
+            Bind(() => { var g = Game.I; string s = g.Inside ? "Teneffüsler içeride: " + (g.Wet ? Game.HavaName[(int)g.hava] : "kar") : ""; int n = s == "" ? 0 : 1; foreach (var f in g.effects) { s += (n++ > 0 ? "\n" : "") + EffectText(f); } card.gameObject.SetActive(n > 0); t.text = s; card.sizeDelta = new Vector2(392, 18 + n * 23); card.anchoredPosition = new Vector2(14, effectTop); });
         }
     }
 

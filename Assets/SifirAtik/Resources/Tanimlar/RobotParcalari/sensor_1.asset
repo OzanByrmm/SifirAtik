@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b474848491a56f4e852ea02d23109c4, type: 3}
+  m_Name: sensor_1
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.RobotPartSO
+  id: sensor_1
+  title: "Renk kameras\u0131"
+  description: "Toplad\u0131\u011F\u0131n\u0131 hatas\u0131z ay\u0131r\u0131r"
+  icon: 
+  order: 31
+  slot: 3
+  cost: 1300
+  capacity: 0
+  speed: 1
+  energy: 0.95
+  wear: 1
+  sort: 0.3
+  tech: 1

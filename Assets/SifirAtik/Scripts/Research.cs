@@ -11,7 +11,9 @@ namespace SifirAtik
         // Oyun kodunun okuduğu araştırmalar
         public const int Robot = 0, Goruntu = 1, Batarya = 2, Motor = 3, RobotKol = 4, Sensor = 5, Bant = 6, Etiket = 7, Elci = 8, Radyo = 9, Yaris = 10, Depozito = 11, Kultur = 12,
             Cekcek = 13, Rota = 14, Sikistirma = 15, Istasyon = 16, SifirTasma = 17, Yikama = 18, Balya = 19, Fabrika = 20, Kooperatif = 21, Optik = 22, Suru = 23,
-            Kompost = 24, Bahce = 25, Gunes = 26, Onarim = 27, Sergi = 28, Kampus = 29, Palet = 35;
+            Kompost = 24, Bahce = 25, Gunes = 26, Onarim = 27, Sergi = 28, Kampus = 29, Palet = 35, Vizyon = 36, Otomasyon = 37, Saha = 38, OnBakim = 39, Filo = 40, Vardiya = 41, Usta = 42;
+        /// <summary>Bir oyunda alınabilecek araştırma sayısı: birbirini kapatanlardan yalnızca biri sayılır.</summary>
+        public const int Reach = 30;
         /// <summary>Bu numaradan başlayan beş düğüm dal başına bir tane, tekrar tekrar yapılan Ar-Ge.</summary>
         public const int Endless = 30; public static bool IsEndless(int t) => t >= Endless && t < Endless + 5;
 
@@ -19,8 +21,8 @@ namespace SifirAtik
         {
             public string name, desc, effect, icon; public int branch, cost, minutes, excl = -1; public int[] all = Array.Empty<int>(), any = Array.Empty<int>(); public Vector2 pos;
         }
-        public static readonly string[] BranchName = { "Bilinç", "Toplama", "Atık Merkezi", "Robotik", "Yeşil Okul" };
-        public static readonly Color[] BranchColor = { Data.Hex("C2447A"), Data.Hex("2F78C4"), Data.Hex("D08A14"), Data.Hex("7A55C7"), Data.Hex("3E9B46") };
+        public static readonly string[] BranchName = { "Bilinç", "Toplama", "Atık Merkezi", "Robotik", "Yeşil Okul", "Okulun Odağı" };
+        public static readonly Color[] BranchColor = { Data.Hex("C2447A"), Data.Hex("2F78C4"), Data.Hex("D08A14"), Data.Hex("7A55C7"), Data.Hex("3E9B46"), Data.Hex("4A6572") };
         /// <summary>Takımın uzmanlık dalları %25 daha kısa sürer.</summary>
         public static bool Expert(int team, int branch) => team == 0 ? branch is 1 or 3 : branch is 2 or 4;
 
@@ -32,7 +34,7 @@ namespace SifirAtik
         public static readonly Node[] All =
         {
             N(3, "Temizlik Robotu Prototipi", "İki robotik takımının ilk ortak projesi: yerdeki çöpü toplayan küçük bir araç.", "Robot üretimi açılır", 3000, 240, 215, 258, "l -7 -6 7 -6 7 4 -7 4 -7 -6;c -3 -1 1.7;c 3 -1 1.7;l 0 4 0 8;c 0 9 1.6"),
-            N(3, "Görüntü İşleme", "Kamera topladığı çöpün türünü tanır.", "Robotlar topladığını ayrıştırılmış getirir", 5000, 360, 455, 301, "l -10 0 -5 5 0 6.5 5 5 10 0 5 -5 0 -6.5 -5 -5 -10 0;c 0 0 3", A(Robot)),
+            N(3, "Görüntü İşleme", "Kamera topladığı çöpün türünü tanır.", "Robotlar topladığının %70'ini ayrıştırılmış getirir, sensör modülü açılır", 5000, 360, 455, 301, "l -10 0 -5 5 0 6.5 5 5 10 0 5 -5 0 -6.5 -5 -5 -10 0;c 0 0 3", A(Robot)),
             N(3, "Yüksek Kapasiteli Batarya", "Daha ağır ama uzun ömürlü pil paketi. Motor yolunu kapatır.", "Robot şarjı 2 kat uzun gider", 4000, 300, 715, 301, "l -9 -5 7 -5 7 5 -9 5 -9 -5;p 8 -2 10 -2 10 2 8 2;p -7 -3 -3 -3 -3 3 -7 3;p -2 -3 2 -3 2 3 -2 3", A(Goruntu), null, Motor),
             N(3, "Fırçasız Motorlar", "Hafif ve hızlı sürüş takımı. Batarya yolunu kapatır.", "Robotlar %50 hızlanır", 4500, 300, 715, 215, "p 2 10 -6 -1 0 -1;p 0 1 6 1 -2 -10", A(Goruntu), null, Batarya),
             N(3, "Robot Kol", "Tutucu kol, kutunun içindeki poşeti çıkarabilir.", "Robotlar dolu kutuları da boşaltır", 7000, 420, 985, 258, "l -8 -9 -8 0 0 7 7 3;c -8 0 2;c 0 7 2;l 7 3 10 5;l 7 3 9 -1;l -11 -9 -5 -9", null, A(Batarya, Motor)),
@@ -67,6 +69,13 @@ namespace SifirAtik
             N(3, "Robot Ar-Ge'si", "Dal bitti, araştırma bitmedi. Tekrar tekrar yapılabilir.", "Her seviye robotları %5 hızlandırır", 8000, 420, 1545, 258, "o -4.6 0 4.4;o 4.6 0 4.4", A(Suru)),
             N(4, "Yeşil Ar-Ge", "Dal bitti, araştırma bitmedi. Tekrar tekrar yapılabilir.", "Her seviye günde 250 ₺ getirir", 8000, 420, 1545, 86, "o -4.6 0 4.4;o 4.6 0 4.4", A(Kampus)),
             N(3, "Merdiven Paleti", "Tekerleklerin yerine geçen lastik palet, basamağı kavrayıp tırmanır.", "Robotlar merdiven çıkar, üst katları da temizler", 3500, 240, 455, 215, "l -10 -8 -4 -8 -4 -2 2 -2 2 4 8 4 8 10", A(Robot)),
+            N(5, "Okul Vizyonu", "Müdür, öğretmenler ve öğrenciler aynı masada: bu okul neyle anılsın?", "Moral hedefi 6 puan artar, iki yoldan biri seçilebilir", 2500, 180, 215, -86, "c 0 0 3;a 0 0 9 0 360;l 0 6 0 10;l 0 -6 0 -10;l 6 0 10 0;l -6 0 -10 0"),
+            N(5, "Otomasyon ve FRC Hattı", "Ağır işi robotlar yapsın, ekip onları yönetsin. Saha ekibi yolunu kapatır.", "Robot sınırı 3 artar, robotlar %20 hızlanır; işe alım 3 kat pahalı", 6500, 420, 545, -43, "l -8 -6 8 -6 8 4 -8 4 -8 -6;c -3.5 -1 1.7;c 3.5 -1 1.7;l 0 4 0 9;l -10 -9 10 -9", A(Vizyon), null, Saha),
+            N(5, "Saha Ekibi Hattı", "Okulu insanlar temiz tutar. Otomasyon yolunu kapatır.", "Görevliler %20 hızlanır ve %25 fazla taşır; robot sınırı 4 azalır", 6000, 420, 545, -129, "c -5 4 3;c 5 4 3;a -5 -8 6 0 180;a 5 -8 6 0 180", A(Vizyon), null, Otomasyon),
+            N(5, "Öngörülü Bakım", "Titreşim verisi, parça kırılmadan haber verir.", "Robotlar yarı hızda yıpranır, bakıma kendileri gider", 6000, 360, 885, -43, "a 0 0 8 20 320;l 0 0 0 6;l 0 0 4 -2", A(Otomasyon)),
+            N(5, "Otonom Filo", "Robotlar turnuvadaki gibi görev bölüşür.", "Robotlar %25 hızlanır, şarjları yarı sürede dolar", 10000, 540, 1225, -43, "c -7 -5 2.5;c 7 -5 2.5;c 0 7 2.5;l -7 -5 7 -5 0 7 -7 -5", A(OnBakim)),
+            N(5, "Vardiya Planı", "Kimin ne zaman nerede olacağı belli, kimse boşa yürümez.", "Görevliler kutuları iki kat hızlı boşaltır", 5500, 360, 885, -129, "a 0 0 9 0 360;l 0 0 0 6;l 0 0 5 0", A(Saha)),
+            N(5, "Usta Çırak", "Ali dayının otuz yılı, yeni gelenin ilk gününe sığar.", "Maaş gideri %15 azalır, görevliler %15 hızlanır", 9000, 540, 1225, -129, "c -4 3 4;c 6 0 2.6;a -4 -10 8 0 180;a 6 -9 5 0 180", A(Vardiya)),
         };
     }
 }

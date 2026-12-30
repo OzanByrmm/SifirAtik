@@ -9,7 +9,9 @@ namespace SifirAtik
         public int zone; public float speed = 4;
         protected readonly List<PathPoint> path = new(); int idx;
         protected Art.Rig rig; protected Seat seat; Renderer[] rends; bool shown = true; float phase, faceYaw = float.NaN;
-        public bool Arrived => idx >= path.Count;
+        public bool Arrived => idx >= path.Count; public static bool Duck;
+        /// <summary>Kalan yol; rota katmanı çizer.</summary>
+        public int PathLeft => path.Count - idx; public PathPoint PathAt(int i) => path[idx + i];
         protected static SchoolMap Map => Game.I.map;
 
         protected void Place(int z, Vector3 p) { zone = z; transform.position = p; path.Clear(); idx = 0; seat = null; }
@@ -36,6 +38,7 @@ namespace SifirAtik
 
         protected virtual void Update()
         {
+            if (Duck) { Crouch(); return; } if (ducked) { ducked = false; rig.root.localRotation = Quaternion.identity; }
             float left = speed * Time.deltaTime; var pos = transform.position; Vector3 dir = Vector3.zero;
             while (left > 0 && idx < path.Count)
             {
@@ -61,6 +64,12 @@ namespace SifirAtik
                 rig.root.localPosition = new Vector3(0, walk ? Mathf.Abs(Mathf.Cos(phase)) * .05f : 0, 0);
             }
         }
+        /// <summary>Çök, kapan, tutun: diz çöker, kollarıyla başını korur.</summary>
+        void Crouch()
+        {
+            if (rig == null) return; ducked = true; rig.root.localPosition = new Vector3(0, -.3f, -.1f); rig.root.localRotation = Quaternion.Euler(48, 0, 0); rig.legL.localRotation = rig.legR.localRotation = Quaternion.Euler(-128, 0, 0); rig.armL.localRotation = rig.armR.localRotation = Quaternion.Euler(-150, 0, 0);
+        }
+        bool ducked;
         protected virtual bool Working => false;
         protected void RefreshRenderers() => rends = null;
     }

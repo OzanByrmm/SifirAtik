@@ -17,10 +17,10 @@ namespace SifirAtik
         public readonly int[] ard = new int[5];
         public int Ard(int t) => ard[t - Tech.Endless];
 
-        public int Cost(int t) => !Tech.IsEndless(t) ? Tech.All[t].cost : Mathf.RoundToInt(Tech.All[t].cost * Mathf.Pow(1.35f, Ard(t)) / 500) * 500;
+        public int Cost(int t) => !Tech.IsEndless(t) ? Pace.Cost(t) : Mathf.RoundToInt(Pace.Cost(t) * Mathf.Pow(1.35f, Ard(t)) / 500) * 500;
         public float Minutes(int team, int t)
         {
-            float m = Tech.All[t].minutes * (Tech.Expert(team, Tech.All[t].branch) ? .75f : 1) * (1 - .05f * (teams[team].Level - 1)); if (Tech.IsEndless(t)) return m * (1 + .1f * Ard(t));
+            float m = Pace.Minutes(t) * (Tech.Expert(team, Tech.All[t].branch) ? .75f : 1) * (1 - .05f * (teams[team].Level - 1)); if (Tech.IsEndless(t)) return m * (1 + .1f * Ard(t));
             return hint[t] ? m * HintCut : m;
         }
         /// <summary>Oyuncunun oynarken yerine getirdiği küçük hedef: yazı, şu anki değer, gereken değer.</summary>

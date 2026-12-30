@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99ec825c4c2431247b036ff2aae910b2, type: 3}
+  m_Name: hava_yagmur_22
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.SocialPostSO
+  id: hava_yagmur_22
+  title: hava_yagmur
+  description: 
+  icon: 
+  order: 22
+  account: '@elif.10b'
+  trigger: hava_yagmur
+  weight: 1
+  cooldownDays: 5
+  reputation: 0
+  official: 0
+  variants:
+  - "Ya\u011Fmur, cam kenar\u0131, s\u0131cak \xE7ay. Teneff\xFCs i\xE7eride."

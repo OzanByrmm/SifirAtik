@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7868eaeb9de3104f9d1a3b37d861d16, type: 3}
+  m_Name: robotik
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.ClubSO
+  id: robotik
+  title: "Robotik ve FRC Kul\xFCb\xFC"
+  description: "4972 ve 7444: iki tak\u0131m, tek at\xF6lye."
+  icon: l -7 -8 7 -8 7 3 -7 3 -7 -8;c -3 -2 1.6;c 3 -2 1.6;l 0 3 0 7;c 0 8.4 1.7
+  order: 3
+  startMembers: 20
+  passiveAfterDays: 15
+  rankXp: 0000000014000000320000005a000000
+  perk: 3
+  perkPower: 0.08
+  perkText: "Ara\u015Ft\u0131rmalar h\u0131zlan\u0131r"
+  zoneName: Robot Lab 4972
+  color: {r: 0.47843137, g: 0.33333334, b: 0.78039217, a: 1}
+  rivals:
+  - {fileID: 11400000, guid: c28e559a71f387543a2513f403d90ba4, type: 2}
+  goals:
+  - {fileID: 11400000, guid: 37e4f37ee54837e49a1616978699aedf, type: 2}
+  - {fileID: 11400000, guid: daee8139efc8be44b97f0f835e2f85eb, type: 2}

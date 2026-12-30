@@ -16,7 +16,7 @@ namespace SifirAtik
         }
         RectTransform Row(float h, Color? c = null) { var r = Box(content, c ?? Card, "Satir"); var l = r.gameObject.AddComponent<LayoutElement>(); l.preferredHeight = h; l.minHeight = h; return r; }
         void Head(string s, string right = "") { var r = Row(34, Clear); Fill(Txt(r, s, 18, Good, TextAnchor.LowerLeft).rectTransform, 6, 2); if (right != "") Fill(Txt(r, right, 15, Soft, TextAnchor.LowerRight).rectTransform, 0, 3, 8); }
-        Text Live(RectTransform r, Func<string> f, int size, Color c, TextAnchor a, float l = 18, float b = 0, float rr = 14, float t = 0) { var x = Txt(r, "", size, c, a); Fill(x.rectTransform, l, b, rr, t); Bind(() => x.text = f()); return x; }
+        Label Live(RectTransform r, Func<string> f, int size, Color c, TextAnchor a, float l = 18, float b = 0, float rr = 14, float t = 0) { var x = Txt(r, "", size, c, a); Fill(x.rectTransform, l, b, rr, t); Bind(() => x.text = f()); return x; }
         const float BtnW = 116;
         /// <summary>Ad, tek cümle açıklama ve sağda tek düğme. Yükseklik yazıya göre ayarlanır.</summary>
         RectTransform Item(string title, string desc, string btn = null, Action act = null, Func<bool> can = null, Color? bc = null)
@@ -26,7 +26,7 @@ namespace SifirAtik
             if (btn != null) { var x = Btn(r, btn, bc ?? Good, Color.white, act, 17); At((RectTransform)x.transform, new Vector2(1, .5f), new Vector2(-12, 0), new Vector2(BtnW, 42)); if (can != null) Bind(() => x.interactable = can()); }
             return r;
         }
-        static float Tall(Text t, float w) => t.cachedTextGeneratorForLayout.GetPreferredHeight(t.text, t.GetGenerationSettings(new Vector2(w, 0))) / t.pixelsPerUnit;
+        static float Tall(Label t, float w) => t.Tall(w);
         /// <summary>Ad, değer ve altında ince çubuk.</summary>
         void Gauge(RectTransform r, float x, float y, float w, string name, Func<string> v, Color c, Func<float> f, int size = 16)
         {
@@ -37,7 +37,7 @@ namespace SifirAtik
         {
             for (int i = content.childCount - 1; i >= 0; i--) { var c = content.GetChild(i); c.gameObject.SetActive(false); Destroy(c.gameObject); }
             panel.Clear(); target = panel; sideTitle.text = Tabs[open];
-            switch (open) { case 0: Shop(); break; case 1: Staff(); break; case 2: Income(); break; case 3: Teaching(); break; case 4: Robots(); break; case 6: Goals(); break; }
+            switch (open) { case 0: Shop(); break; case 1: Staff(); break; case 2: Income(); break; case 3: School(); break; case 4: Robots(); break; case 6: Goals(); break; }
         }
         void Shop()
         {
@@ -59,7 +59,7 @@ namespace SifirAtik
         {
             var g = Game.I;
             {
-                var r = Row(64, Clear); var b = Btn(r, "", Good, Color.white, () => g.Sell(-1), 21); Fill((RectTransform)b.transform, 0, 4, 0, 4); var bt = b.GetComponentInChildren<Text>();
+                var r = Row(64, Clear); var b = Btn(r, "", Good, Color.white, () => g.Sell(-1), 21); Fill((RectTransform)b.transform, 0, 4, 0, 4); var bt = b.GetComponentInChildren<Label>();
                 Bind(() => { float s = 0; for (int i = 0; i < Data.WasteCount; i++) s += g.stock[i] * g.UnitPrice(i); bt.text = g.StockTotal > 0 ? $"Hepsini sat ({Data.TL(s)})" : "Satacak bir şey yok"; b.interactable = g.StockTotal > 0; });
             }
             for (int i = 0; i < Data.WasteCount; i++)
@@ -81,7 +81,7 @@ namespace SifirAtik
             var g = Game.I;
             { var r = Row(112); Gauge(r, 18, 12, 416, "Bilgi: doğru kutuyu tanır", () => $"%{g.Know * 100:0}", Data.Hex("2F78C4"), () => g.Know); Gauge(r, 18, 60, 416, "Alışkanlık: kutuya kadar yürür", () => $"%{g.Habit * 100:0}", Data.Hex("4FA83D"), () => g.Habit); }
             if (g.educator) { var r = Row(44, Data.Hex("E3EFDC")); Live(r, () => g.educator ? g.educator.Status : "", 16, Ink, TextAnchor.MiddleLeft); }
-            for (int i = 0; i < 3; i++) { int k = i; var t = Data.Trainings[i]; Item(t.name, $"+%{t.gain * 100 * g.TrainBoost * (g.Has(Tech.Kultur) ? 1.5f : 1):0} bilgi, 7 sınıf, {t.minutes} dk", Data.TL(g.TrainingCost(k)), () => g.CallTraining(k), () => g.money >= g.TrainingCost(k) && !g.educator); }
+            for (int i = 0; i < 3; i++) { int k = i; var t = Data.Trainings[i]; Item(t.name, $"+%{t.gain * 100 * Pace.Learn * g.LearnBoost * g.TrainBoost * (g.Has(Tech.Kultur) ? 1.5f : 1):0} bilgi, 7 sınıf, {t.minutes} dk", Data.TL(g.TrainingCost(k)), () => g.CallTraining(k), () => g.money >= g.TrainingCost(k) && !g.educator); }
 
             int all = 0; foreach (int x in g.lgAll) all += x; Head("Sınıf ligi", g.champion >= 0 ? $"Kupa {g.ClassName(g.champion)} sınıfında" : $"Ödüle {g.LeagueLeft} gün");
             var l = Row(all < 60 ? 60 : 196); if (all < 60) { Fill(Txt(l, "Haftanın ligi yeni başladı. Atığını en doğru ayıran sınıf kazanır.", 15, Soft).rectTransform, 18, 0, 16); return; }
@@ -101,22 +101,22 @@ namespace SifirAtik
                 Live(r, () => !t.Busy ? "Boşta" : $"{(t.building ? "Robot üretiyor" : Tech.All[t.project].name)}, kalan {Hours(t.need - t.progress)}", 15, Soft, TextAnchor.LowerLeft, 18, 8);
             }
             if (!g.Has(Tech.Robot)) { Item("Henüz robot yok", "Önce Temizlik Robotu Prototipi araştırılmalı", "Araştır", () => { picked = Tech.Robot; ToggleTree(true); }); return; }
-            Head("Yeni robot", $"Bakım {Data.TL(g.Upkeep)}/gün"); var d = Row(368); int free = g.teams[0].Busy && !g.teams[1].Busy ? 1 : 0;
+            Head("Yeni robot", $"Bakım {Data.TL(g.Upkeep)}/gün"); var d = Row(436); int free = g.teams[0].Busy && !g.teams[1].Busy ? 1 : 0;
             var im = At(New("Onizleme", d), new Vector2(0, 1), new Vector2(12, -12), new Vector2(214, 170)); im.gameObject.AddComponent<RawImage>().texture = RobotPreview.Show(free, design);
             Gauge(d, 244, 22, 190, "Taşıma", () => $"{design.Cap}", Data.Hex("4FA83D"), () => design.Cap / 55f); Gauge(d, 244, 72, 190, "Hız", () => $"%{design.Speed * 100:0}", Data.Hex("2F78C4"), () => design.Speed / 1.25f); Gauge(d, 244, 122, 190, "Şarj", () => $"%{design.Charge * 100:0}", Amber, () => design.Charge / 1.8f);
-            for (int p = 0; p < 3; p++)
+            for (int p = 0; p < 4; p++)
             {
-                int k = p; At(Txt(d, RobotSpec.Part[p], 15, Soft).rectTransform, new Vector2(0, 1), new Vector2(18 + p * 141, -190), new Vector2(132, 22)); var b = Picker(d, () => RobotSpec.Name[k][design[k]], x => PartDrop(x, k)); At(b, new Vector2(0, 1), new Vector2(16 + p * 141, -214), new Vector2(137, 40));
+                int k = p; At(Txt(d, RobotSpec.SlotName[p], 15, Soft).rectTransform, new Vector2(0, 1), new Vector2(18 + p % 2 * 212, -188 - p / 2 * 68), new Vector2(200, 22)); var b = Picker(d, () => RobotSpec.Part(k, design[k]).title, x => PartDrop(x, k)); At(b, new Vector2(0, 1), new Vector2(16 + p % 2 * 212, -211 - p / 2 * 68), new Vector2(208, 40));
             }
-            At(Live(d, () => $"{Data.TL(g.RobotPrice(design))}  <color=#6B7A72>ve depodan {g.RobotKg} kg metal, {g.RobotKg} kg plastik</color>", 16, Ink, TextAnchor.MiddleLeft).rectTransform, new Vector2(0, 1), new Vector2(18, -264), new Vector2(420, 30));
-            for (int i = 0; i < 2; i++) { int k = i; var b = Btn(d, (i == 0 ? "Borusan" : "Ay Yıldız") + " üretsin", TeamColor[i], Color.white, () => g.BuildRobot(k, design), 17); At((RectTransform)b.transform, new Vector2(0, 1), new Vector2(16 + i * 212, -308), new Vector2(208, 46)); Bind(() => b.interactable = !g.teams[k].Busy && g.money >= g.RobotPrice(design)); }
+            At(Live(d, () => $"{Data.TL(g.RobotPrice(design))}  <color=#6B7A72>ve depodan {g.RobotKg} kg metal, {g.RobotKg} kg plastik</color>", 16, Ink, TextAnchor.MiddleLeft).rectTransform, new Vector2(0, 1), new Vector2(18, -332), new Vector2(420, 30));
+            for (int i = 0; i < 2; i++) { int k = i; var b = Btn(d, (i == 0 ? "Borusan" : "Ay Yıldız") + " üretsin", TeamColor[i], Color.white, () => g.BuildRobot(k, design), 17); At((RectTransform)b.transform, new Vector2(0, 1), new Vector2(16 + i * 212, -376), new Vector2(208, 46)); Bind(() => b.interactable = !g.teams[k].Busy && g.money >= g.RobotPrice(design)); }
             if (g.Robots > 0) { Head("Robotlar", $"{g.Robots} / {g.MaxRobots}"); foreach (var c in g.collectors) if (c.robot) Worker(c); }
         }
         void PartDrop(RectTransform from, int p)
         {
             var l = new System.Collections.Generic.List<Choice>();
-            for (int i = 0; i < 3; i++) { int k = i; var s = design; s[p] = i; int diff = Game.I.RobotPrice(s) - Game.I.RobotPrice(design); bool ok = RobotSpec.Unlocked(p, i); l.Add(new Choice { text = RobotSpec.Name[p][i], note = ok ? RobotSpec.Note[p][i] + (diff == 0 ? "" : $"  {(diff > 0 ? "+" : "")}{Data.TL(diff)}") : "Robot Kol araştırması gerekli", on = design[p] == i, can = ok, pick = () => { design[p] = k; Game.I.version++; } }); }
-            Drop(from, 470, RobotSpec.Part[p], l);
+            for (int i = 0; i < 3; i++) { int k = i; var s = design; s[p] = i; int diff = Game.I.RobotPrice(s) - Game.I.RobotPrice(design); bool ok = RobotSpec.Unlocked(p, i); l.Add(new Choice { text = RobotSpec.Part(p, i).title, note = ok ? RobotSpec.Part(p, i).description + (diff == 0 ? "" : $"  {(diff > 0 ? "+" : "")}{Data.TL(diff)}") : RobotSpec.Need(p, i), on = design[p] == i, can = ok, pick = () => { design[p] = k; Game.I.version++; } }); }
+            Drop(from, 520, RobotSpec.SlotName[p], l);
         }
         void Goals()
         {
@@ -128,16 +128,17 @@ namespace SifirAtik
                 void G(string s, Func<string> v, Func<float> f) => Gauge(r, 18, 48 + 44 * y++, 416, s, v, Good, f, 15); G("Geri kazanım", () => $"{g.recycledKg:0} / {c.kg} kg", () => g.recycledKg / c.kg); G("Bilinç", () => $"%{g.Awareness * 100:0} / {c.aware * 100:0}", () => g.Awareness / c.aware);
                 if (c.robots > 0) G("Robot", () => $"{g.Robots} / {c.robots}", () => (float)g.Robots / c.robots); if (c.clean > 0) G("Temizlik", () => $"%{g.Clean:0} / {c.clean:0}", () => g.Clean / c.clean);
             }
-            Head("Takvim", $"{Game.SeasonName[g.Season]}, {g.Year}. yıl"); { var h = Row(18 + 2 * 28); Txt(h, "Bugün\nYarın", 17, Ink).rectTransform.offsetMin = new Vector2(18, 0); h.GetComponentInChildren<Text>().lineSpacing = 1.15f; Live(h, () => $"{g.Forecast(false)}\n{g.Forecast(true)}", 17, Soft, TextAnchor.MiddleRight, 0, 0, 18).lineSpacing = 1.15f; } { var r = Row(18 + 3 * 28); Live(r, () => { string s = ""; for (int i = 0; i < 3; i++) s += (i > 0 ? "\n" : "") + g.NextSpecial(i).d.name; return s; }, 17, Ink, TextAnchor.MiddleLeft).lineSpacing = 1.15f; Live(r, () => { string s = ""; for (int i = 0; i < 3; i++) { int n = g.NextSpecial(i).left; s += (i > 0 ? "\n" : "") + (n == 1 ? "Yarın" : n + " gün sonra"); } return s; }, 17, Soft, TextAnchor.MiddleRight, 0, 0, 18).lineSpacing = 1.15f; }
-            Head("Bugüne kadar"); { var r = Row(18 + 4 * 28); Txt(r, "Kurtarılan ağaç\nToplam satış\nYerden toplanan\nTemiz parti", 17, Ink).rectTransform.offsetMin = new Vector2(18, 0); r.GetComponentInChildren<Text>().lineSpacing = 1.15f; Live(r, () => $"{g.Trees:0.#}\n{Data.TL(g.totalSales)}\n{g.stat.picked}\n{g.stat.clean}", 17, Soft, TextAnchor.MiddleRight, 0, 0, 18).lineSpacing = 1.15f; }
+            Head("Takvim", $"{Game.SeasonName[g.Season]}, {g.Term}. dönem"); { var r = Row(18 + 4 * 28); Live(r, () => { string s = "Yarın"; for (int i = 0; i < 3; i++) { var n = g.NextSpecial(i).d; s += "\n" + (n ? n.title : ""); } return s; }, 17, Ink, TextAnchor.MiddleLeft).Leading = 1.15f; Live(r, () => { string s = g.Forecast(true); for (int i = 0; i < 3; i++) s += "\n" + Days(g.NextSpecial(i).left); return s; }, 17, Soft, TextAnchor.MiddleRight, 0, 0, 18).Leading = 1.15f; }
+            { var r = Row(44, Clear); var b = Btn(r, "Yıl takvimini aç", Data.Hex("E4DFCF"), Ink, ToggleCalendar, 16); Fill((RectTransform)b.transform, 0, 2, 0, 2); }
+            Head("Bugüne kadar"); { var r = Row(18 + 4 * 28); Txt(r, "Kurtarılan ağaç\nToplam satış\nYerden toplanan\nTemiz parti", 17, Ink).rectTransform.offsetMin = new Vector2(18, 0); r.GetComponentInChildren<Label>().Leading = 1.15f; Live(r, () => $"{g.Trees:0.#}\n{Data.TL(g.totalSales)}\n{g.stat.picked}\n{g.stat.clean}", 17, Soft, TextAnchor.MiddleRight, 0, 0, 18).Leading = 1.15f; }
         }
         /// <summary>Satırın sağ üstünde zeminsiz küçük düğme.</summary>
         void Small(RectTransform r, string s, float x, Color tc, Action a, Func<bool> can = null) { var b = Btn(r, s, Clear, tc, a, 16); At((RectTransform)b.transform, Vector2.one, new Vector2(x, -6), new Vector2(74, 30)); if (can != null) Bind(() => b.interactable = can()); }
         void Worker(Collector c)
         {
             var g = Game.I; var r = Row(112); Fill(Txt(r, c.title, 19, Ink, TextAnchor.UpperLeft).rectTransform, 18, 0, 170, 10);
-            Live(r, () => (c.robot ? $"Şarj %{c.battery * 100:0}" : Data.TL(c.salary)) + ", " + c.StateText, 15, Soft, TextAnchor.UpperLeft, 18, 0, 14, 35);
-            if (!c.robot) Small(r, "Çıkar", -8, Red, () => g.Fire(c)); Small(r, "Göster", c.robot ? -8 : -84, Good, () => Show(c), () => c.gameObject.activeSelf);
+            Live(r, () => (c.robot ? $"Şarj %{c.battery * 100:0}, yıpranma %{c.wear * 100:0}" : Data.TL(c.salary)) + ", " + c.StateText, 15, Soft, TextAnchor.UpperLeft, 18, 0, 14, 35);
+            if (!c.robot) Small(r, "Çıkar", -8, Red, () => g.Fire(c)); Small(r, "Göster", c.robot ? -8 : -84, Good, () => Show(c), () => c.gameObject.activeSelf); if (c.robot) { var cb = Btn(r, "", Clear, Red, () => c.Service(), 16); At((RectTransform)cb.transform, Vector2.one, new Vector2(-84, -6), new Vector2(150, 30)); var ct = cb.GetComponentInChildren<Label>(); Bind(() => { bool on = c.NeedsCare; cb.gameObject.SetActive(on); if (!on) return; bool bad = c.state == Collector.S.Arizali; ct.text = (bad ? "Tamir " : "Bakım ") + Data.TL(c.CarePrice); ct.color = bad ? Red : Good; cb.interactable = g.money >= c.CarePrice; }); }
             var p = Picker(r, () => Data.AreaName[(int)c.area], x => AreaDrop(x, c)); At(p, Vector2.zero, new Vector2(14, 12), new Vector2(208, 38)); var q = Picker(r, () => Data.DutyName[(int)c.duty], x => DutyDrop(x, c)); At(q, Vector2.zero, new Vector2(230, 12), new Vector2(208, 38));
         }
         void Show(Agent a) { int f = Game.I.map.zones[a.zone].floor; if (f >= 0) Game.I.map.SetView(f); var cam = Camera.main.GetComponent<CameraRig>(); cam.follow = a.transform; cam.dist = Mathf.Min(cam.dist, 32); Interaction.I.Select(a); }
@@ -151,8 +152,8 @@ namespace SifirAtik
             switch (o)
             {
                 case Collector c:
-                    Lines(c.title, () => $"{c.StateText}\nTaşıdığı {c.Load} / {c.Cap}" + (c.robot ? $", şarj %{c.battery * 100:0}" : ""), 190); var p = Picker(info, () => Data.AreaName[(int)c.area], x => AreaDrop(x, c)); At(p, Vector2.zero, new Vector2(14, 56), new Vector2(w - 28, 38)); var q = Picker(info, () => Data.DutyName[(int)c.duty], x => DutyDrop(x, c)); At(q, Vector2.zero, new Vector2(14, 12), new Vector2(w - 28, 38));
-                    var cam = Camera.main.GetComponent<CameraRig>(); var fb = Btn(info, "", Clear, Good, () => { if (cam.follow == c.transform) cam.follow = null; else Show(c); }, 16); At((RectTransform)fb.transform, Vector2.one, new Vector2(-8, -8), new Vector2(66, 30)); var ft = fb.GetComponentInChildren<Text>(); Bind(() => ft.text = cam.follow == c.transform ? "Bırak" : "İzle"); break;
+                    Lines(c.title, () => $"{c.StateText}\nTaşıdığı {c.Load} / {c.Cap}" + (c.robot ? $", şarj %{c.battery * 100:0}\nYıpranma %{c.wear * 100:0}" : ""), c.robot ? 214 : 190); var p = Picker(info, () => Data.AreaName[(int)c.area], x => AreaDrop(x, c)); At(p, Vector2.zero, new Vector2(14, 56), new Vector2(w - 28, 38)); var q = Picker(info, () => Data.DutyName[(int)c.duty], x => DutyDrop(x, c)); At(q, Vector2.zero, new Vector2(14, 12), new Vector2(w - 28, 38));
+                    var cam = Camera.main.GetComponent<CameraRig>(); var fb = Btn(info, "", Clear, Good, () => { if (cam.follow == c.transform) cam.follow = null; else Show(c); }, 16); At((RectTransform)fb.transform, Vector2.one, new Vector2(-8, -8), new Vector2(66, 30)); var ft = fb.GetComponentInChildren<Label>(); Bind(() => ft.text = cam.follow == c.transform ? "Bırak" : "İzle"); break;
                 case Sorter s: Lines(s.title, () => $"Ayrıştırıcı, {Data.TL(s.salary)}/gün\nBugüne kadar {s.sortedCount} kg ayırdı", 92); break;
                 case Bin b:
                     Lines(Data.BinName[(int)b.kind], () => $"{b.Count} / {b.Cap} dolu" + (b.kind == BinKind.Cop ? "" : $"\nYanlış atık %{b.Dirt * 100:0} ({Bin.DirtText(b.Dirt)})" + (b.Dirt > Data.CleanBatch ? $"\nEn çok {Data.WasteName[(int)b.WorstWaste].ToLower(new System.Globalization.CultureInfo("tr-TR"))}" : "")), b.kind == BinKind.Cop ? 134 : 176);

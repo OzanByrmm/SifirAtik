@@ -14,7 +14,9 @@ namespace SifirAtik
         {
             new() { cover = .20f, dim = 1, fog = .02f, wind = 2, grey = 0, sat = 6 }, new() { cover = .60f, dim = .74f, fog = .08f, wind = 4, grey = .4f, sat = -4 }, new() { cover = .55f, dim = .6f, fog = .72f, wind = .7f, grey = .6f, sat = -16 },
             new() { cover = .92f, dim = .42f, fog = .26f, wind = 6, grey = .82f, rain = .6f, sat = -12 }, new() { cover = 1, dim = .27f, fog = .36f, wind = 17, grey = 1, rain = 1, sat = -20 },
-            new() { cover = .86f, dim = .62f, fog = .28f, wind = 2.5f, grey = .75f, snow = .65f, sat = -8 }, new() { cover = 1, dim = .42f, fog = .62f, wind = 13, grey = .95f, snow = 1, sat = -16 }
+            new() { cover = .86f, dim = .62f, fog = .28f, wind = 2.5f, grey = .75f, snow = .65f, sat = -8 }, new() { cover = 1, dim = .42f, fog = .62f, wind = 13, grey = .95f, snow = 1, sat = -16 },
+            new() { cover = .74f, dim = .62f, fog = .2f, wind = 3.5f, grey = .6f, rain = .2f, sat = -8 }, new() { cover = .45f, dim = .88f, fog = .05f, wind = 12.5f, grey = .22f, sat = 0 }, new() { cover = .06f, dim = 1.12f, fog = .14f, wind = 1.2f, grey = 0, sat = 9 },
+            new() { cover = .3f, dim = .86f, fog = .22f, wind = 1.6f, grey = .3f, sat = -12 }, new() { cover = .7f, dim = .6f, fog = .34f, wind = 6.5f, grey = .7f, snow = .12f, sat = -20 }, new() { cover = 1, dim = .3f, fog = .42f, wind = 9, grey = 1, rain = 1, sat = -20 }
         };
         /// <summary>Güneşin kısılması, gökyüzünün grileşmesi, bulut örtüsü ve genel sis; ışığı DayNight ayarlar.</summary>
         public static float Dim = 1, Grey, Cover, Fog, Flash, Rain, Clock; public static Vector3 Wind;
@@ -70,7 +72,7 @@ namespace SifirAtik
         void Storm(Game g, float dt, bool run)
         {
             pulse = Mathf.MoveTowards(pulse, 0, dt * 1.6f); Flash = pulse * pulse * .55f; if (!run) return;
-            if (thunder > 0 && (thunder -= dt) <= 0) Ambience.Thunder(); if (g.hava != Hava.Firtina || now.rain < .75f) return;
+            if (thunder > 0 && (thunder -= dt) <= 0) Ambience.Thunder(); if (g.hava is not (Hava.Firtina or Hava.Sel) || now.rain < .75f) return;
             if ((strike -= dt) <= 0) { strike = Random.Range(8f, 19); pulse = Random.Range(.6f, 1); thunder = Random.Range(.5f, 2.4f); }
         }
     }

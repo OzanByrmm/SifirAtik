@@ -15,6 +15,8 @@ namespace SifirAtik
         public void UserView(int v) { if (follow) focus = follow.position; follow = null; if (Game.I.map.View != v) Game.I.map.SetView(v); }
         /// <summary>Sıra: zemin, 1, 2, dış görünüm.</summary>
         public void StepFloor(int d) { int v = Game.I.map.View, i = Mathf.Clamp((v < 0 ? 3 : v) + d, 0, 3); UserView(i == 3 ? -1 : i); }
+        /// <summary>Kamerayı bir bölgeye götürür: paylaşımdaki yere tıklayınca.</summary>
+        public void LookAt(int zone) { var z = Game.I.map.zones[zone]; follow = null; if (!z.Outdoor) UserView(z.floor); else if (Game.I.map.View > 0) UserView(0); focus = z.Center; dist = Mathf.Clamp(Mathf.Max(z.x1 - z.x0, z.z1 - z.z0) * 1.3f, 24, 60); }
         void Zoom(float s) => dist = Mathf.Clamp(dist * Mathf.Pow(.86f, s), 9, 150);
         /// <summary>İzlenen ya da seçili çalışan kat değiştirince görünen kat da değişir.</summary>
         void TrackFloor()
@@ -27,7 +29,7 @@ namespace SifirAtik
 
         void LateUpdate()
         {
-            float dt = Time.unscaledDeltaTime; var k = Keyboard.current; var m = Mouse.current; if (UI.I && UI.I.Blocking) { k = null; m = null; } Vector2 mv = Vector2.zero;
+            float dt = Time.unscaledDeltaTime; var k = Keyboard.current; var m = Mouse.current; if (!InputRouter.MapFree) { k = null; m = null; } Vector2 mv = Vector2.zero;
             if (k != null)
             {
                 if (k.wKey.isPressed || k.upArrowKey.isPressed) mv.y++; if (k.sKey.isPressed || k.downArrowKey.isPressed) mv.y--;
@@ -55,6 +57,6 @@ namespace SifirAtik
             float e = 1 - Mathf.Exp(-12 * dt); f = Vector3.Lerp(f, focus, e); y = Mathf.Lerp(y, yaw, e); p = Mathf.Lerp(p, pitch, e); d = Mathf.Lerp(d, dist, e); Apply();
         }
         public void Snap() { f = focus; y = yaw; p = pitch; d = dist; Apply(); }
-        void Apply() { var r = Quaternion.Euler(p, y, 0); var at = f - r * Vector3.forward * d; at.y = Mathf.Max(at.y, 1.6f); transform.SetPositionAndRotation(at, r); }
+        void Apply() { var r = Quaternion.Euler(p, y, 0); var at = f - r * Vector3.forward * d; at.y = Mathf.Max(at.y, 1.6f); if (Game.I && Game.I.quake is { Active: true } qk && Quake.ShakeOn) { float t = Time.unscaledTime * 21, s = qk.Power * Mathf.Clamp(d * .006f, .08f, .5f); at += new Vector3(Mathf.PerlinNoise(t, 0) - .5f, Mathf.PerlinNoise(0, t) - .5f, Mathf.PerlinNoise(t, t) - .5f) * s; } transform.SetPositionAndRotation(at, r); }
     }
 }

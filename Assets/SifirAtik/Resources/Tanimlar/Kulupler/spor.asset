@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7868eaeb9de3104f9d1a3b37d861d16, type: 3}
+  m_Name: spor
+  m_EditorClassIdentifier: SifirAtik.Contracts::SifirAtik.Contracts.ClubSO
+  id: spor
+  title: "Spor Kul\xFCb\xFC"
+  description: "Basketbol, voleybol ve her teneff\xFCs penalt\u0131."
+  icon: o 0 0 9;l -9 0 9 0;l 0 -9 0 9;a -12 0 8 -45 45;a 12 0 8 135 225
+  order: 6
+  startMembers: 22
+  passiveAfterDays: 15
+  rankXp: 0000000014000000320000005a000000
+  perk: 5
+  perkPower: 2
+  perkText: "Okulun moralini y\xFCkseltir"
+  zoneName: Spor Salonu
+  color: {r: 0.76862746, g: 0.33333334, b: 0.1764706, a: 1}
+  rivals:
+  - {fileID: 11400000, guid: ae6637673c35d2f44a67facc5b134830, type: 2}
+  goals:
+  - {fileID: 11400000, guid: a559d2970ce454b448237bec81d28495, type: 2}
+  - {fileID: 11400000, guid: 4dd3abbfdac43df478dedd92fa60816c, type: 2}

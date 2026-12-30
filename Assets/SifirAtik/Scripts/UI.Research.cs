@@ -7,7 +7,7 @@ namespace SifirAtik
     /// <summary>Tam ekran, soldan sağa açılan araştırma ağacı. Açıkken oyun durur.</summary>
     public partial class UI
     {
-        RectTransform tree, treeArea, detail; TreeGraphic trunk; readonly NodeGraphic[] nodes = new NodeGraphic[Tech.All.Length]; readonly Text[] nodeCost = new Text[Tech.All.Length], branchTxt = new Text[5]; Text treeMoney, treeCount; int picked = Tech.Robot, hovered = -1, shownNode = -1, treeSeen = -1;
+        RectTransform tree, treeArea, detail; TreeGraphic trunk; readonly NodeGraphic[] nodes = new NodeGraphic[Tech.All.Length]; readonly Label[] nodeCost = new Label[Tech.All.Length], branchTxt = new Label[6]; Label treeMoney, treeCount; int picked = Tech.Robot, hovered = -1, shownNode = -1, treeSeen = -1;
         static readonly Color Good = Data.Hex("2E7D4F"), Paper = Data.Hex("F4EFE1"); static readonly Color[] TeamColor = { Data.Hex("B3202C"), Data.Hex("1F5FBF") };
         public bool TreeOpen => tree && tree.gameObject.activeSelf;
 
@@ -19,26 +19,26 @@ namespace SifirAtik
         }
         void BuildTree()
         {
-            var g = Game.I; tree = Fill(Box(root, Paper, "Arastirma agaci"), 0, 0, 0, 0); tree.GetComponent<Image>().sprite = null; tree.gameObject.SetActive(false);
+            var g = Game.I; tree = Fill(Box(root, Paper, "Arastirma agaci"), 0, 0, 0, 0); tree.GetComponent<Image>().sprite = null;
             var head = Box(tree, Dark, "Baslik"); head.GetComponent<Image>().sprite = null; head.anchorMin = new Vector2(0, 1); head.anchorMax = Vector2.one; head.pivot = new Vector2(.5f, 1); head.sizeDelta = new Vector2(0, 64); head.anchoredPosition = Vector2.zero;
             At(Txt(head, "Araştırma", 28, Color.white).rectTransform, new Vector2(0, .5f), new Vector2(28, 0), new Vector2(170, 60)); treeCount = Txt(head, "", 18, new Color(1, 1, 1, .6f)); At(treeCount.rectTransform, new Vector2(0, .5f), new Vector2(200, -2), new Vector2(260, 60));
             treeMoney = Txt(head, "", 25, Lime, TextAnchor.MiddleRight); At(treeMoney.rectTransform, new Vector2(1, .5f), new Vector2(-86, 0), new Vector2(280, 60)); At((RectTransform)Btn(head, "X", Mid, Color.white, () => ToggleTree(false), 20).transform, new Vector2(1, .5f), new Vector2(-18, 0), new Vector2(46, 44));
 
             treeArea = At(New("Agac", tree), Vector2.zero, Vector2.zero, TreeGraphic.Size); trunk = treeArea.gameObject.AddComponent<TreeGraphic>(); trunk.raycastTarget = false;
-            for (int b = 0; b < 5; b++) { branchTxt[b] = Txt(treeArea, "", 20, Color.Lerp(Tech.BranchColor[b], Color.black, .28f)); branchTxt[b].fontStyle = FontStyle.Bold; Place(branchTxt[b].rectTransform, new Vector2(332, TreeGraphic.LaneY(b) + 60), new Vector2(300, 30)); }
+            for (int b = 0; b < 6; b++) { branchTxt[b] = Txt(treeArea, "", 20, Color.Lerp(Tech.BranchColor[b], Color.black, .28f)); branchTxt[b].Bold = true; Place(branchTxt[b].rectTransform, new Vector2(332, TreeGraphic.LaneY(b) + 60), new Vector2(300, 30)); }
             var disc = New("Kok", treeArea); Place(disc, TreeGraphic.Root, Vector2.one * 100); disc.gameObject.AddComponent<RootGraphic>().raycastTarget = false; Txt(disc, "Okul", 19, Color.white, TextAnchor.MiddleCenter);
             for (int i = 0; i < Tech.All.Length; i++)
             {
-                int k = i; var n = Tech.All[i]; var r = New(n.name, treeArea); Place(r, n.pos, new Vector2(84, 84)); var ng = r.gameObject.AddComponent<NodeGraphic>(); ng.id = i; ng.State = g.State(i); nodes[i] = ng; r.gameObject.AddComponent<Hover>().On = on => { if (on) hovered = k; else if (hovered == k) hovered = -1; };
+                int k = i; var n = Tech.All[i]; var r = New(n.name, treeArea); Place(r, TreeGraphic.At(i), new Vector2(84, 84)); var ng = r.gameObject.AddComponent<NodeGraphic>(); ng.id = i; ng.State = g.State(i); nodes[i] = ng; r.gameObject.AddComponent<Hover>().On = on => { if (on) hovered = k; else if (hovered == k) hovered = -1; };
                 var bt = r.gameObject.AddComponent<Button>(); bt.transition = Selectable.Transition.None; bt.navigation = new Navigation { mode = Navigation.Mode.None }; bt.onClick.AddListener(() => { picked = k; Sfx.Play(false); });
                 // Ad ve durum yuvarlağın sağında durur, çizgi yazıdan sonra devam eder
-                var tag = New("Etiket", treeArea); var t = Txt(tag, n.name, 17, Ink, TextAnchor.LowerLeft); t.fontStyle = FontStyle.Bold; t.lineSpacing = .85f; float w = Mathf.Min(144, t.preferredWidth + 2); bool two = t.preferredWidth > 142;
-                tag.anchorMin = tag.anchorMax = Vector2.zero; tag.pivot = new Vector2(0, .5f); tag.anchoredPosition = n.pos + new Vector2(42, 0); tag.sizeDelta = new Vector2(w, two ? 66 : 46); Fill(t.rectTransform, 0, 21);
-                nodeCost[i] = Txt(tag, "", 16, Soft, TextAnchor.LowerLeft); nodeCost[i].horizontalOverflow = HorizontalWrapMode.Overflow; Fill(nodeCost[i].rectTransform, 0, 1); trunk.outX[i] = n.pos.x + 42 + Mathf.Max(w, 62) + 8;
+                var tag = New("Etiket", treeArea); var t = Txt(tag, n.name, 17, Ink, TextAnchor.LowerLeft); t.Bold = true; t.Leading = .85f; float w = Mathf.Min(144, t.GetPreferredValues(n.name, 9999, 0).x + 3); bool two = w >= 144;
+                tag.anchorMin = tag.anchorMax = Vector2.zero; tag.pivot = new Vector2(0, .5f); tag.anchoredPosition = TreeGraphic.At(i) + new Vector2(42, 0); tag.sizeDelta = new Vector2(w, two ? 66 : 46); Fill(t.rectTransform, 0, 21);
+                nodeCost[i] = Txt(tag, "", 16, Soft, TextAnchor.LowerLeft); nodeCost[i].Wrap = false; Fill(nodeCost[i].rectTransform, 0, 1); trunk.outX[i] = n.pos.x + 42 + Mathf.Max(w, 62) + 8;
             }
             for (int i = 0; i < nodes.Length; i++) nodes[i].transform.SetAsLastSibling();
 
-            detail = Box(tree, Card, "Ayrinti"); detail.anchorMin = new Vector2(1, 0); detail.anchorMax = Vector2.one; detail.pivot = new Vector2(1, .5f); detail.offsetMin = new Vector2(-384, 16); detail.offsetMax = new Vector2(-16, -80); Stack(detail, 22, 14);
+            detail = Box(tree, Card, "Ayrinti"); detail.anchorMin = new Vector2(1, 0); detail.anchorMax = Vector2.one; detail.pivot = new Vector2(1, .5f); detail.offsetMin = new Vector2(-384, 16); detail.offsetMax = new Vector2(-16, -80); Stack(detail, 22, 14); tree.gameObject.SetActive(false);
         }
         static RectTransform New(string n, Transform p) { var r = new GameObject(n, typeof(RectTransform)).GetComponent<RectTransform>(); r.SetParent(p, false); return r; }
         static void Place(RectTransform r, Vector2 pos, Vector2 size) { r.anchorMin = r.anchorMax = Vector2.zero; r.pivot = Vector2.one * .5f; r.anchoredPosition = pos; r.sizeDelta = size; }
@@ -52,7 +52,7 @@ namespace SifirAtik
             if (treeSeen == g.version && shownNode == show) return;
             if (treeSeen != g.version)
             {
-                treeMoney.text = Data.TL(g.money); int done = 0; for (int i = 0; i < g.tech.Length; i++) if (g.tech[i]) done++; treeCount.text = $"{done} / 26"; for (int b = 0; b < 5; b++) branchTxt[b].text = Tech.BranchName[b];
+                treeMoney.text = Data.TL(g.money); int done = 0; for (int i = 0; i < g.tech.Length; i++) if (g.tech[i]) done++; treeCount.text = $"{done} / {Tech.Reach}"; for (int b = 0; b < 6; b++) branchTxt[b].text = Tech.BranchName[b];
                 for (int i = 0; i < nodes.Length; i++)
                 {
                     var st = nodes[i].State = g.State(i); var c = nodeCost[i]; c.color = Data.Hex("56635C"); int lv = Tech.IsEndless(i) ? g.Ard(i) : 0;
@@ -63,7 +63,7 @@ namespace SifirAtik
             }
             treeSeen = g.version; shownNode = show; BuildDetail(show);
         }
-        Text Line(Transform p, string s, int size, Color c) => Txt(p, s, size, c, TextAnchor.UpperLeft);
+        Label Line(Transform p, string s, int size, Color c) => Txt(p, s, size, c, TextAnchor.UpperLeft);
         /// <summary>Canlı olmayan ince çubuk.</summary>
         void Meter(Transform p, Color c, float v)
         {
@@ -76,7 +76,7 @@ namespace SifirAtik
             for (int c = detail.childCount - 1; c >= 0; c--) { var o = detail.GetChild(c).gameObject; o.SetActive(false); Destroy(o); }
             var g = Game.I; var n = Tech.All[i]; var st = g.State(i); var col = Tech.BranchColor[n.branch]; bool endless = Tech.IsEndless(i), open = st is TechState.Acik or TechState.Kilitli or TechState.Sirada;
             var top = New("Ust", detail); top.gameObject.AddComponent<LayoutElement>().minHeight = 72; var ic = New("Ikon", top); At(ic, new Vector2(0, .5f), Vector2.zero, new Vector2(70, 70)); var ng = ic.gameObject.AddComponent<NodeGraphic>(); ng.id = i; ng.small = true; ng.State = st; ng.raycastTarget = false;
-            var nm = Txt(top, n.name, 24, Ink); nm.fontStyle = FontStyle.Bold; nm.lineSpacing = .85f; Fill(nm.rectTransform, 84);
+            var nm = Txt(top, n.name, 24, Ink); nm.Bold = true; nm.Leading = .85f; Fill(nm.rectTransform, 84);
             Line(detail, n.effect + (endless && g.Ard(i) > 0 ? $" (şu an {g.Ard(i)}. seviye)" : ""), 20, Ink); Line(detail, n.desc, 16, Soft);
             if (st == TechState.Kilitli)
             {
@@ -91,7 +91,7 @@ namespace SifirAtik
             }
             void Action(string s, Color c, Action a, bool can) { var b = Btn(detail, s, c, Color.white, a, 18); b.interactable = can; b.gameObject.AddComponent<LayoutElement>().minHeight = 48; }
             if (st == TechState.Suruyor) { var t = Array.Find(g.teams, x => x.project == i); Meter(detail, col, t.progress / t.need); Line(detail, $"{t.name}, kalan {Hours(t.need - t.progress)}", 17, Soft); }
-            if (open) Line(detail, Data.TL(g.Cost(i)), 24, g.money < g.Cost(i) ? Red : Ink).fontStyle = FontStyle.Bold;
+            if (open) Line(detail, Data.TL(g.Cost(i)), 24, g.money < g.Cost(i) ? Red : Ink).Bold = true;
             if (st == TechState.Acik) for (int k = 0; k < 2; k++) { int tm = k; if (!g.teams[k].Busy) Action($"{g.teams[k].name}, {Hours(g.Minutes(k, i))}", TeamColor[k], () => g.Research(tm, i), g.money >= g.Cost(i)); }
             if (st == TechState.Sirada) Action("Sıradan çıkar", Red, () => g.Dequeue(i), true); else if (g.CanQueue(i)) Action("Sıraya ekle", Mid, () => g.Enqueue(i), true);
 

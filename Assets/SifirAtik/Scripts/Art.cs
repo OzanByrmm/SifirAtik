@@ -106,6 +106,8 @@ namespace SifirAtik
                 k.Cyl(new Vector3(.3f, .99f + top, -.42f), .025f, .025f, .45f, alu, .6f, 6);
                 k.Box(.3f, 1.47f + top, -.4f, .2f, .13f, .16f, dark, .5f); k.Ball(new Vector3(.3f, 1.47f + top, -.31f), new Vector3(.045f, .045f, .03f), Data.Hex("45E0FF"), .9f, 8, 5);
                 k.Cyl(new Vector3(.3f, 1.54f + top, -.42f), .05f, .04f, .08f, Data.Hex("FF8A1F"), .8f, 8);
+                if (sp.sensor == 1) { k.Box(-.18f, .37f + h + .16f, .06f, .26f, .2f, .22f, Data.Hex("F4F6F7"), .5f); k.Cyl(new Vector3(-.18f, .37f + h + .16f, .17f), .07f, .07f, .06f, Data.Hex("2F78C4"), .9f, 12, Quaternion.Euler(90, 0, 0)); }
+                if (sp.sensor == 2) { k.Cyl(new Vector3(-.15f, .37f + h, -.18f), .1f, .1f, .12f, dark, .4f, 12); k.Cyl(new Vector3(-.15f, .49f + h, -.18f), .16f, .16f, .14f, Data.Hex("19A7A0"), .8f, 16); }
             }).transform;
         }
 
